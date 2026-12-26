@@ -5,10 +5,14 @@
 const https = require('https');
 const querystring = require('querystring');
 
+const DEFAULT_EOS_PRODUCT_ID = '94c6566a8d4b483a87f3b22c329b7d71';
+const DEFAULT_EOS_SANDBOX_ID = 'fa8acbb45fca4582a5bda89db63a8ef6';
+const DEFAULT_EOS_DEPLOYMENT_ID = '66557efbecfc43298a0bf830bf0c00a1';
+
 function readEosEnv() {
-  const productId = process.env.EOS_PRODUCT_ID || '';
-  const sandboxId = process.env.EOS_SANDBOX_ID || '';
-  const deploymentId = process.env.EOS_DEPLOYMENT_ID || '';
+  const productId = process.env.EOS_PRODUCT_ID || DEFAULT_EOS_PRODUCT_ID;
+  const sandboxId = process.env.EOS_SANDBOX_ID || DEFAULT_EOS_SANDBOX_ID;
+  const deploymentId = process.env.EOS_DEPLOYMENT_ID || DEFAULT_EOS_DEPLOYMENT_ID;
   const clientId = process.env.EOS_CLIENT_ID || '';
   const clientSecret = process.env.EOS_CLIENT_SECRET || '';
   const redirectUri = process.env.EOS_REDIRECT_URI || '';
@@ -27,12 +31,12 @@ function getPublicEosConfig() {
   const e = readEosEnv();
   return {
     configured: e.configured,
-    productId: e.configured ? e.productId : '',
-    sandboxId: e.configured ? e.sandboxId : '',
-    deploymentId: e.configured ? e.deploymentId : '',
+    productId: e.productId,
+    sandboxId: e.sandboxId,
+    deploymentId: e.deploymentId,
     clientId: e.configured ? e.clientId : '',
     redirectUri: e.configured ? e.redirectUri : '',
-    reason: e.configured ? '' : 'Set EOS_PRODUCT_ID, EOS_SANDBOX_ID, EOS_DEPLOYMENT_ID, EOS_CLIENT_ID, and EOS_CLIENT_SECRET in server environment.'
+    reason: e.configured ? '' : 'Product/Sandbox/Deployment IDs are wired. Set EOS_CLIENT_ID and EOS_CLIENT_SECRET in your server environment to enable Epic Sign-In.'
   };
 }
 

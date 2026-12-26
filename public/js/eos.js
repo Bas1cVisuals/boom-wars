@@ -21,9 +21,34 @@ async function generatePkce() {
   return { verifier, challenge };
 }
 
+export const EOS_PUBLIC_IDS = {
+  productId: '94c6566a8d4b483a87f3b22c329b7d71',
+  sandboxId: 'fa8acbb45fca4582a5bda89db63a8ef6',
+  deploymentId: '66557efbecfc43298a0bf830bf0c00a1'
+};
+
+export function wsUrlToHttpBase(wsUrl) {
+  const s = String(wsUrl || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    const proto = u.protocol === 'wss:' || u.protocol === 'https:' ? 'https:' : 'http:';
+    return `${proto}//${u.host}`;
+  } catch (_) {
+    return '';
+  }
+}
+
 export class EosClient {
   constructor() {
-    this.config = { configured: false, clientId: '', sandboxId: '', deploymentId: '', productId: '', redirectUri: '' };
+    this.config = {
+      configured: false,
+      clientId: '',
+      sandboxId: EOS_PUBLIC_IDS.sandboxId,
+      deploymentId: EOS_PUBLIC_IDS.deploymentId,
+      productId: EOS_PUBLIC_IDS.productId,
+      redirectUri: ''
+    };
     this.session = this._loadSession();
     this.apiBase = '';
   }
@@ -53,10 +78,17 @@ export class EosClient {
 
   async loadConfig() {
     if (typeof fetch === 'undefined') return this.config;
-    // On GitHub Pages static hosting, no backend exists unless user specifies a server URL.
-    const url = this.apiBase ? `${this.apiBase}/api/eos/config` : (location.hostname.endsWith('.github.io') ? '' : '/api/eos/config');
+    // On static hosts (GitHub Pages / file:// / Capacitor localhost), require apiBase pointing to the Node server.
+    const host = (typeof location !== 'undefined' && location.hostname) || '';
+    const proto = (typeof location !== 'undefined' && location.protocol) || '';
+    const isStatic = !proto.startsWith('http') || host.endsWith('.github.io') || (host === 'localhost' && typeof window !== 'undefined' && !!(window.Capacitor || window.boomWarsNative));
+    const url = this.apiBase ? `${this.apiBase}/api/eos/config` : (isStatic ? '' : '/api/eos/config');
     if (!url) {
-      this.config = { configured: false, reason: 'Static host — set your multiplayer server URL with EOS env vars enabled.' };
+      this.config = {
+        ...this.config,
+        configured: false,
+        reason: 'Product/Sandbox/Deployment IDs linked. Start your multiplayer server with EOS_CLIENT_ID & EOS_CLIENT_SECRET to enable Epic Sign-In.'
+      };
       return this.config;
     }
     try {

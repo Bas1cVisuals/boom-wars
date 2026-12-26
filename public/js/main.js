@@ -12,7 +12,7 @@ import { detectHardware, resolveQualityProfile, AdaptiveScaler, RefreshRateMonit
 import { TouchController, GamepadController } from './controls.js';
 import { STORE_CATALOG, loadEconomy, saveEconomy, getStoreItem, getEquippedOutfit, getEquippedWeaponSkin, getEquippedChute, calcMatchReward } from './store.js';
 import { loadPrivacyConsent, savePrivacyConsent, downloadPlayerDataExport, deleteAllPlayerData, sanitizeCallsign } from './privacy.js';
-import { EosClient } from './eos.js';
+import { EosClient, wsUrlToHttpBase } from './eos.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (n, a, b) => (n < a ? a : n > b ? b : n);
@@ -1844,10 +1844,19 @@ if (urlParams.get('room')) {
   dom.mpRoom.value = urlParams.get('room').toUpperCase();
   document.querySelector('.tab[data-tab="mp"]').click();
 }
-document.querySelectorAll('.preset-row button').forEach(b => b.addEventListener('click', () => { dom.mpUrl.value = b.dataset.ws; }));
+document.querySelectorAll('.preset-row button').forEach(b => b.addEventListener('click', () => {
+  dom.mpUrl.value = b.dataset.ws;
+  eos.setApiBase(wsUrlToHttpBase(dom.mpUrl.value));
+  eos.loadConfig().then(() => refreshEosUI()).catch(() => {});
+}));
+dom.mpUrl.addEventListener('change', () => {
+  eos.setApiBase(wsUrlToHttpBase(dom.mpUrl.value));
+  eos.loadConfig().then(() => refreshEosUI()).catch(() => {});
+});
 dom.mpConnectBtn.addEventListener('click', async () => {
   settings.callsign = sanitizeCallsign(dom.mpName.value); saveSettings(settings);
   const netName = privacyConsent.shareCallsign ? settings.callsign : 'PLAYER';
+  eos.setApiBase(wsUrlToHttpBase(dom.mpUrl.value));
   dom.mpStatus.textContent = `Connecting to ${dom.mpUrl.value}…`;
   try { await net.connect(dom.mpUrl.value.trim(), netName, dom.mpRoom.value.trim().toUpperCase()); }
   catch (e) { dom.mpStatus.textContent = `Failed: ${e.message}`; }
@@ -1915,6 +1924,7 @@ function refreshEosUI() {
 }
 (async () => {
   try {
+    eos.setApiBase(wsUrlToHttpBase(dom.mpUrl.value));
     await eos.loadConfig();
     if (new URLSearchParams(location.search).has('code')) {
       const sess = await eos.handleOAuthCallback();
