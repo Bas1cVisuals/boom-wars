@@ -312,6 +312,15 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 .inv-use:hover{background:#233e34}
 .inv-slot strong,.inv-use strong{color:var(--accent);font-size:13px}
 
+/* Mobile Portrait Rotate Prompt */
+#rotateOverlay{position:fixed;inset:0;z-index:95;background:rgba(10,16,14,.97);display:grid;place-items:center;padding:24px;text-align:center}
+.rotate-card{max-width:340px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.rotate-card h2{margin:6px 0 0;font-size:20px;letter-spacing:2px;color:var(--accent)}
+.rotate-card p{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+.rotate-phone{width:46px;height:80px;border:3px solid var(--teal);border-radius:10px;position:relative;animation:tiltPhone 2.2s ease-in-out infinite;box-shadow:0 0 24px rgba(91,227,208,.28)}
+.rotate-phone span{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:10px;height:10px;border-radius:50%;background:var(--accent)}
+@keyframes tiltPhone{0%,20%{transform:rotate(0deg)}50%,75%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
+
 #windLines{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;background:repeating-radial-gradient(circle at 50% 50%,transparent 0,transparent 14px,rgba(241,239,229,.12) 15px,transparent 17px),radial-gradient(circle at center,transparent 42%,rgba(232,247,242,.22) 100%);transition:opacity .25s ease;mix-blend-mode:screen}
 #windLines.active{opacity:1;animation:windPulse .32s linear infinite}
 @keyframes windPulse{0%{transform:scale(1)}100%{transform:scale(1.08)}}
@@ -388,4 +397,54 @@ button.danger:hover{background:rgba(255,90,58,.2)}
   .touch-actions{right:8px;bottom:148px;transform:scale(.92);transform-origin:right bottom}
   .perf-badge{left:8px;top:156px;font-size:8px}
   .inv-weapons{grid-template-columns:1fr}
+}
+
+/* Optimized Mobile Landscape HUD (phones rotated horizontally ~740-960 x 360-440) */
+@media(max-height:540px) and (orientation:landscape){
+  #top{height:40px;padding:0 12px}
+  .brand-logo{width:26px;height:26px;border-radius:6px}
+  .brand-name{font-size:13px;letter-spacing:1.8px}
+  .brand-sub,#netBadge{display:none}
+  .top-actions button{padding:5px 8px;font-size:9px}
+  #menu{inset:40px 0 0;padding:8px 14px;align-items:flex-start}
+  .panel{padding:12px 14px;width:min(480px,56vw);max-height:calc(100vh - 54px);overflow:auto}
+  .panel h1{font-size:24px}
+  .intro{font-size:11px;margin-bottom:8px}
+  .tabs{font-size:9px}
+  .tab{padding:6px 3px;font-size:9px}
+  .settings-scroll,.store-pane{max-height:calc(100vh - 155px)}
+  #hud,#touchHud,#hurt,#healFlash,.overlay{inset:40px 0 0}
+  .top-left{left:10px;top:6px;gap:4px}
+  .mstat{min-width:44px;padding:3px 6px}
+  .mstat span{font-size:6.5px}
+  .mstat strong{font-size:13px}
+  .top-center{top:6px;gap:3px}
+  #compass{padding:3px 10px;font-size:9px;gap:8px}
+  #zoneNotice{padding:2px 8px;font-size:8.5px}
+  .map-wrap{right:10px;top:6px}
+  .map-caption{font-size:7.5px;padding:2px 4px}
+  #killfeed{right:10px;top:120px;font-size:8px}
+  .perf-badge{left:10px;top:52px;font-size:7.5px;padding:2px 6px}
+  .vitals{left:10px;bottom:8px;width:155px;padding:6px 8px}
+  .v-head{font-size:8px;margin-bottom:3px}
+  .v-head strong{font-size:12px}
+  .v-foot{font-size:7px;margin-top:3px}
+  .ammo-panel{right:10px;bottom:8px;min-width:128px;padding:5px 8px}
+  .ammo-num{font-size:20px}
+  #wRes{font-size:11px}
+  .small{display:none}
+  #weaponSlots{left:50%;bottom:8px;transform:translateX(-50%)}
+  #weaponSlots button{min-width:40px;padding:5px 3px;font-size:7px}
+  #dropPanel{bottom:54px;padding:7px 12px;width:min(340px,62vw)}
+  #dropTitle{font-size:14px}
+  #dropHint{display:none}
+  #dropBtn{padding:7px;margin-bottom:4px;font-size:11px}
+  #touchJoy{left:22px;bottom:76px;width:104px;height:104px}
+  .touch-top-row{left:10px;top:86px;gap:4px}
+  .touch-top-row button{padding:5px 7px;font-size:9px}
+  .touch-actions{right:12px;bottom:70px;transform:scale(.82);transform-origin:right bottom}
+  .death-card{padding:14px 18px;max-width:460px}
+  .death-card h2{font-size:26px}
+  .death-stats{padding:8px 0;margin-bottom:8px}
+  .overlay-card{max-height:calc(100vh - 54px);padding:10px}
 }

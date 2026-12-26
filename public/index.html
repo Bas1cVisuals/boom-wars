@@ -11,7 +11,7 @@
 <link rel="icon" href="favicon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Boom Wars — Tactical Battle Royale (Multiplayer)</title>
-<link rel="stylesheet" href="css/style.css?v=5.1">
+<link rel="stylesheet" href="css/style.css?v=5.2">
 </head>
 <body>
 <!-- Animated Startup Logo Splash -->
@@ -510,6 +510,18 @@
     </div>
   </div>
 
+  <div id="rotateOverlay" role="dialog" aria-label="Rotate device to landscape" hidden>
+    <div class="rotate-card">
+      <div class="rotate-phone" aria-hidden="true"><span></span></div>
+      <h2>ROTATE TO LANDSCAPE</h2>
+      <p>Boom Wars is built for horizontal gameplay on mobile devices for the best aim, HUD layout, and wide battlefield view.</p>
+      <div class="actions-row" style="justify-content:center">
+        <button id="rotateLockBtn" type="button" class="primary">PLAY IN LANDSCAPE</button>
+        <button id="rotateDismissBtn" type="button" class="mini">CONTINUE</button>
+      </div>
+    </div>
+  </div>
+
   <div id="windLines" aria-hidden="true"></div>
   <div id="hurt"></div>
   <div id="healFlash"></div>
@@ -522,7 +534,7 @@ if (location.protocol === 'file:') {
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script type="module" src="js/main.js?v=5.1"></script>
+<script type="module" src="js/main.js?v=5.2"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(function () {});

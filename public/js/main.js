@@ -57,6 +57,7 @@ const dom = {
   invDrinks: $('invDrinks'), invPains: $('invPains'), invFrags: $('invFrags'), invSmokes: $('invSmokes'),
   invWeapons: $('invWeapons'), invNearby: $('invNearby'),
   touchHud: $('touchHud'), hwSummary: $('hwSummary'), perfBadge: $('perfBadge'), glLostBanner: $('glLostBanner'),
+  rotateOverlay: $('rotateOverlay'), rotateLockBtn: $('rotateLockBtn'), rotateDismissBtn: $('rotateDismissBtn'),
   windLines: $('windLines'),
   splashOverlay: $('splashOverlay'), fadeScreen: $('fadeScreen'),
   coinsBadge: $('coinsBadge'), storeCoins: $('storeCoins'), storeGrid: $('storeGrid'),
@@ -1671,7 +1672,7 @@ function updateHUD() {
   hud.updateKillfeed(feed, aiTime, settings.showKillfeed);
   hud.updateInventory(player, weapons, loot);
   const mapState = { zone, redZone, player, yaw, bots, remotePlayers, vehicles, airdrops, pings, teamPings, grenades, aircraft, cargoPlane, aiTime };
-  const effMapSize = window.innerWidth <= 860 ? Math.min(104, settings.minimapSize) : settings.minimapSize;
+  const effMapSize = (window.innerHeight <= 540 && window.innerWidth > window.innerHeight) ? Math.min(92, settings.minimapSize) : window.innerWidth <= 860 ? Math.min(104, settings.minimapSize) : settings.minimapSize;
   hud.drawMinimap(world, mapState, effMapSize);
   hud.drawBigMap(world, mapState);
   if (multiplayer) dom.mpPing.textContent = net.rtt;
@@ -1933,10 +1934,37 @@ for (const [el, key, isBool] of [[dom.mpTeamMode, 'teamMode', false], [dom.mpBot
   el.addEventListener('change', () => { if (net.isHost) net.updateSettings({ [key]: isBool ? el.checked : el.value }); });
 }
 
+// Mobile landscape orientation lock + friendly Rotate-to-Landscape prompt
+let rotateDismissed = false;
+function tryLockLandscape() {
+  if (dom.gameShell && dom.gameShell.requestFullscreen && !document.fullscreenElement && hw.isMobile) {
+    dom.gameShell.requestFullscreen().catch(() => {});
+  }
+  if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+function checkOrientationPrompt() {
+  if (!dom.rotateOverlay) return;
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const mobileLike = hw.isTouch || hw.isMobile || window.innerWidth <= 640;
+  dom.rotateOverlay.hidden = rotateDismissed || !mobileLike || !isPortrait;
+}
+if (dom.rotateLockBtn) dom.rotateLockBtn.addEventListener('click', () => {
+  tryLockLandscape();
+  setTimeout(checkOrientationPrompt, 250);
+});
+if (dom.rotateDismissBtn) dom.rotateDismissBtn.addEventListener('click', () => {
+  rotateDismissed = true;
+  if (dom.rotateOverlay) dom.rotateOverlay.hidden = true;
+});
+checkOrientationPrompt();
+
 // Header & Start Buttons
 dom.deployBtn.disabled = false; dom.deployBtn.textContent = 'DEPLOY TO OUTPOST';
 dom.deployBtn.addEventListener('click', () => {
   try {
+    if (hw.isMobile) tryLockLandscape();
     if (state === 'paused') resumeGame();
     else {
       multiplayer = false; activePace = settings.pace; activeLobbySize = settings.lobbySize; activeRedZone = settings.redZone;
@@ -1968,8 +1996,9 @@ dom.muteBtn.addEventListener('click', () => {
   dom.muteBtn.textContent = settings.muted ? 'MUTED' : 'AUDIO ON';
 });
 dom.fullBtn.addEventListener('click', () => {
-  if (!document.fullscreenElement) dom.gameShell.requestFullscreen && dom.gameShell.requestFullscreen().catch(() => {});
-  else document.exitFullscreen && document.exitFullscreen().catch(() => {});
+  if (!document.fullscreenElement) {
+    if (dom.gameShell.requestFullscreen) dom.gameShell.requestFullscreen().then(() => { if (hw.isMobile) tryLockLandscape(); }).catch(() => {});
+  } else document.exitFullscreen && document.exitFullscreen().catch(() => {});
 });
 dom.dropBtn.addEventListener('click', () => { if (player.airState === 'plane' && flightTime >= 0.6) { player.airState = 'fall'; player.model.root.visible = true; sound.event('jump'); } else if (player.airState === 'fall') { player.airState = 'chute'; player.chute.visible = true; sound.event('chute'); } });
 dom.vehicleBtn.addEventListener('click', useVehicle);
@@ -2091,7 +2120,8 @@ document.addEventListener('pointerlockchange', () => {
 });
 window.addEventListener('blur', () => { if (state === 'playing') clearInputs(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') clearInputs(); });
-window.addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+window.addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); checkOrientationPrompt(); });
+window.addEventListener('orientationchange', () => setTimeout(checkOrientationPrompt, 120));
 
 // Splash Logo Intro dismissal
 if (dom.splashOverlay) {
