@@ -218,7 +218,7 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeInit(
         EOS_InitializeOptions initOpt = {};
         initOpt.ApiVersion = EOS_INITIALIZE_API_LATEST;
         initOpt.ProductName = "BoomWars";
-        initOpt.ProductVersion = "5.8.0";
+        initOpt.ProductVersion = "5.9.1";
 
         // REQUIRED on Android so EOS finds internal/external writable directories
         static EOS_Android_InitializeOptions androidInitOpt = {};
@@ -333,7 +333,9 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeLoginWithAccountPortal(JNIE
     EOS_Auth_LoginOptions loginOpt = {};
     loginOpt.ApiVersion = EOS_AUTH_LOGIN_API_LATEST;
     loginOpt.Credentials = &creds;
-    loginOpt.ScopeFlags = EOS_EAuthScopeFlags::EOS_AS_BasicProfile | EOS_EAuthScopeFlags::EOS_AS_FriendsList | EOS_EAuthScopeFlags::EOS_AS_Presence;
+    // BasicProfile is enabled by default on Epic Account Services apps (avoids EOS_Auth_ScopeNotFound
+    // when Friends List / Presence permissions haven't been enabled in Epic Developer Portal).
+    loginOpt.ScopeFlags = EOS_EAuthScopeFlags::EOS_AS_BasicProfile;
 
     EOS_Auth_Login(auth, &loginOpt, nullptr, onAuthLogin);
 }

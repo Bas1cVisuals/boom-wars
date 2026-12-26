@@ -264,7 +264,7 @@ export class EosClient {
     const params = new URLSearchParams({
       client_id: this.config.clientId,
       response_type: 'code',
-      scope: 'basic_profile friends_list presence',
+      scope: 'basic_profile',
       redirect_uri: redirectUri,
       state,
       code_challenge: challenge,
