@@ -71,6 +71,12 @@ export class EosClient {
     this._nativeBound = true;
     try {
       nat.addListener('eosLoginResult', (ev) => {
+        if (ev && ev.pendingAction) {
+          this.config.reason = ev.error || 'Complete Epic verification in your browser to finish sign-in.';
+          this._emitChange(new Error(this.config.reason));
+          this._startPolling();
+          return;
+        }
         this._stopPolling();
         if (ev && ev.success) {
           this._saveSession({

@@ -136,10 +136,42 @@ static void queryLocalUserInfo(EOS_EpicAccountId id) {
     EOS_UserInfo_QueryUserInfo(ui, &opt, nullptr, onQueryUserInfo);
 }
 
+static void notifyPinGrant(const std::string& userCode, const std::string& verifyUrl) {
+    bool didAttach = false;
+    JNIEnv* env = getEnv(&didAttach);
+    if (!env || !gPluginObj) return;
+    jclass cls = env->GetObjectClass(gPluginObj);
+    jmethodID mid = env->GetMethodID(cls, "onNativePinGrant", "(Ljava/lang/String;Ljava/lang/String;)V");
+    if (mid) {
+        jstring jCode = env->NewStringUTF(userCode.c_str());
+        jstring jUrl = env->NewStringUTF(verifyUrl.c_str());
+        env->CallVoidMethod(gPluginObj, mid, jCode, jUrl);
+        env->DeleteLocalRef(jCode);
+        env->DeleteLocalRef(jUrl);
+    } else {
+        LOGE("Failed to find onNativePinGrant on EosNativePlugin");
+    }
+    env->DeleteLocalRef(cls);
+    if (didAttach && gJvm) gJvm->DetachCurrentThread();
+}
+
 static void EOS_CALL onAuthLogin(const EOS_Auth_LoginCallbackInfo* data) {
     if (!data) return;
     const char* resStr = EOS_EResult_ToString(data->ResultCode);
     LOGI("onAuthLogin callback: %s (complete=%d)", resStr ? resStr : "?", EOS_EResult_IsOperationComplete(data->ResultCode));
+
+    if (data->ResultCode == EOS_EResult::EOS_Auth_PinGrantCode && data->PinGrantInfo) {
+        std::string code = data->PinGrantInfo->UserCode ? data->PinGrantInfo->UserCode : "";
+        std::string url = data->PinGrantInfo->VerificationURIComplete ? data->PinGrantInfo->VerificationURIComplete
+                        : (data->PinGrantInfo->VerificationURI ? data->PinGrantInfo->VerificationURI : "");
+        LOGI("PinGrantCode received (hasCode=%d, hasUrl=%d, expiresIn=%d)", !code.empty(), !url.empty(), data->PinGrantInfo->ExpiresIn);
+        gLastError = code.empty()
+            ? "Action required in browser to finish Epic sign-in."
+            : ("Complete Epic verification in browser (Code: " + code + ").");
+        notifyPinGrant(code, url);
+        return;
+    }
+
     if (!EOS_EResult_IsOperationComplete(data->ResultCode)) return;
 
     gLoginInProgress = false;
@@ -261,6 +293,12 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeOnAppResume(JNIEnv*, jobjec
     EOS_Platform_SetApplicationStatus(gPlatform, EOS_EApplicationStatus::EOS_AS_Foreground);
     EOS_Platform_SetNetworkStatus(gPlatform, EOS_ENetworkStatus::EOS_NS_Online);
     EOS_Platform_Tick(gPlatform);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeOnAppPause(JNIEnv*, jobject) {
+    if (!gPlatform) return;
+    EOS_Platform_SetApplicationStatus(gPlatform, EOS_EApplicationStatus::EOS_AS_BackgroundConstrained);
 }
 
 extern "C" JNIEXPORT void JNICALL

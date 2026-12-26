@@ -1,8 +1,11 @@
 package com.bas1cvisuals.boomwars;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import androidx.browser.customtabs.CustomTabsIntent;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -83,6 +86,54 @@ public class EosNativePlugin extends Plugin {
       sInitialized = false;
       sLastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
+  }
+
+  @Override
+  protected void handleOnPause() {
+    stopTickLoop();
+    if (sInitialized) {
+      try { nativeOnAppPause(); } catch (Throwable ignored) {}
+    }
+    super.handleOnPause();
+  }
+
+  /** Called from native eos_bridge.cpp when Epic requires corrective action / device-code confirmation. */
+  @SuppressWarnings("unused")
+  public void onNativePinGrant(String userCode, String verifyUrl) {
+    Runnable dispatch = () -> {
+      String msg = (userCode != null && !userCode.isEmpty())
+          ? ("Complete Epic verification in browser (Code: " + userCode + ").")
+          : "Complete Epic verification in your browser to finish sign-in.";
+      sLastError = msg;
+      JSObject ev = new JSObject();
+      ev.put("success", false);
+      ev.put("pendingAction", true);
+      ev.put("userCode", userCode != null ? userCode : "");
+      ev.put("verifyUrl", verifyUrl != null ? verifyUrl : "");
+      ev.put("error", msg);
+      ev.put("native", true);
+      notifyListeners("eosLoginResult", ev);
+
+      if (verifyUrl != null && !verifyUrl.isEmpty()) {
+        Activity activity = getActivity();
+        if (activity != null) {
+          try {
+            Uri uri = Uri.parse(verifyUrl);
+            CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder().build();
+            customTabsIntent.launchUrl(activity, uri);
+          } catch (Throwable t) {
+            try {
+              Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(verifyUrl));
+              view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+              activity.startActivity(view);
+            } catch (Throwable ignored) {}
+          }
+        }
+      }
+    };
+    Activity activity = getActivity();
+    if (activity != null) activity.runOnUiThread(dispatch);
+    else new Handler(Looper.getMainLooper()).post(dispatch);
   }
 
   @Override
@@ -264,6 +315,7 @@ public class EosNativePlugin extends Plugin {
   private native void nativeSetPluginRef();
   private native boolean nativeInit(String cacheDir, String productId, String sandboxId, String deploymentId, String clientId, String clientSecret);
   private native void nativeOnAppResume();
+  private native void nativeOnAppPause();
   private native void nativeTick();
   private native void nativeLoginWithAccountPortal();
   private native void nativeLogout();
