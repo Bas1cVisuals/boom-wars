@@ -135,7 +135,7 @@ setInterval(() => {
 }, 25000);
 
 server.listen(PORT, HOST, () => {
-  console.log(`DUSTLINE server listening on http://${HOST}:${PORT}`);
+  console.log(`Boom Wars server listening on http://${HOST}:${PORT}`);
   console.log(`WebSocket endpoint: ws://localhost:${PORT}/ws`);
   console.log(`playit.gg ready:    https://wap-antiques.tun.ply.gg  (forward to 127.0.0.1:${PORT})`);
 });

@@ -1,4 +1,4 @@
-// Shared constants, weapons, POIs, match paces, and defaults for DUSTLINE: Tactical BR.
+// Shared constants, weapons, POIs, match paces, and defaults for Boom Wars: Tactical BR.
 
 export const WORLD_RADIUS = 225;
 export const ISLAND_LIMIT = 216;

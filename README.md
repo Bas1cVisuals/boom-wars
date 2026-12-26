@@ -1,68 +1,121 @@
-# Boom Wars v3.0 — Tactical Battle Royale (Multi-File + Multiplayer)
+<p align="center">
+  <img src="public/icon-192.png" alt="Boom Wars" width="128" height="128">
+</p>
 
-A modular, PUBG-inspired 3D battle royale built with Three.js, layered procedural Web Audio, dynamic weather/time-of-day, Red Zone artillery, supply airdrops, and a **zero-dependency Node.js WebSocket multiplayer server** ready for **playit.gg**.
+<h1 align="center">Boom Wars v3.0</h1>
+
+<p align="center">
+  <strong>Realistic Multi-Device 3D Tactical Battle Royale</strong><br>
+  Three.js PBR · Layered Web Audio · Touch / Gamepad / PWA · Adaptive GPU/CPU Scaling · playit.gg Multiplayer
+</p>
+
+<p align="center">
+  <a href="https://bas1cvisuals.github.io/boom-wars/"><strong>▶ Play Live on GitHub Pages</strong></a>
+</p>
 
 ---
 
-## Folder Structure
+## Features
+
+- **Cross-Platform Native Feel**:
+  - Works on **Android, iOS, Windows, Linux, macOS, and ChromeOS**.
+  - **Installable PWA** (`manifest.json` + network-first `sw.js` + PNG icons) with safe-area notch padding.
+  - **Multi-Touch Controls** (`Auto / Always On / Off`): virtual left thumbstick, right drag look pad, and 15 tactical buttons (`FIRE`, `ADS`, `JMP`, `CRC`, `PRN`, `RLD`, `USE`, `MED`, `FRG`, `SMK`, `MAP`, `BAG`, `CAM`, `L`, `R`).
+  - **Gamepad / Controller API** support (Xbox, PlayStation, generic USB/Bluetooth).
+- **Adaptive Graphics & Hardware Profiling**:
+  - Auto-detects GPU, CPU cores, RAM, OS platform, and software renderers (`LOW / MEDIUM / HIGH / ULTRA`).
+  - **HIGH / ULTRA**: PBR `MeshStandardMaterial`, `256px` procedural textures + bump maps, ACES Filmic tone mapping, player-centered `2048px` shadow frustum, sun halo glow, brass shell casings, vehicle sand dust trails.
+  - **LOW / Eco**: fast `MeshLambertMaterial`, shadows/bump/shells disabled, reduced particles, adaptive dynamic resolution scaling (`0.65×–2.0×`), geometry disposal on map rebuilds, and `webglcontextlost` recovery.
+  - Optional **Perf Telemetry** overlay (`FPS · ms · draw calls · triangles · tier · scale%`).
+- **Map-Wide Compatibility**:
+  - 450m desert island with 8 named POIs: `TOWNSHIP`, `COMPOUND`, `CROSSROADS`, `AIRFIELD`, `OASIS`, `DOCKS`, `RADIO HILL`, and `OUTPOST`.
+  - Interactive Full Tactical Map (`[M]`) with **1×–4× zoom**, drag-to-pan, `A–H / 1–8` sector grid, and synced waypoint pings.
+  - Compass bar with heading, sector code, active POI, and ping distance.
+- **Full Inventory & Loadout (`[Tab]`)**:
+  - **Lv.1–3 Backpacks** (`140 / 200 / 280` capacity) with live carry weight bar.
+  - **Weapon Attachments**: Compensator (`−32%` recoil & spread), Extended Mag (`+35%` mag size), and 4× Tactical Scope.
+  - 7-slot arsenal (`AKM`, `M416`, `UMP45`, `S12K`, `Kar98k`, `Frag`, `Smoke`), Lv.1–3 Vests & Helmets, First Aid, Bandage, Energy Drink, Painkiller, Boost Bar, and **Nearby Ground Loot** tap-to-pick-up list.
+- **PUBG-Style Pacing & Audio**:
+  - **BLITZ (~4m)**, **STANDARD (~8m)**, or **FULL (~14m)** with 20 / 36 / 60 fighters, Red Zone artillery, supply airdrops, TPP/FPP toggle (`V`), Stand/Crouch/Prone, and Q/E lean.
+  - Layered procedural Web Audio with canyon echo tails, surface-aware footsteps, vehicle engine + turbo + horn, blue-zone hum, and red-zone whistles.
+
+---
+
+## Repository Structure
 
 ```text
-dustline-pubg/
-├── package.json             # npm start script (zero external dependencies!)
-├── start_server.bat         # One-click Windows launcher
-├── README.md                # Setup, playit.gg guide, controls
+boom-wars/
+├── .github/workflows/
+│   ├── pages.yml            # GitHub Pages auto-deploy (public/)
+│   └── ci.yml               # Syntax & ES module checks on push/PR
+├── .gitattributes           # Consistent LF line endings across Windows/Linux/macOS
+├── package.json             # Zero external dependencies (npm start / npm run check)
+├── start_server.bat         # One-click Windows server launcher
+├── README.md
 ├── server/
 │   ├── server.js            # HTTP static server + WebSocket upgrade + /health
 │   ├── room.js              # Authoritative room, lobby, zone, airdrop & red zone sync
-│   └── ws.js                # Clean RFC 6455 WebSocket framing helper
+│   └── ws.js                # Zero-dependency RFC 6455 WebSocket helper
 └── public/
-    ├── index.html           # Semantic markup + tabbed UI (Play, Friends, Settings, Stats, Keys)
-    ├── css/style.css        # Tactical responsive UI theme
+    ├── index.html           # Tabbed UI, PWA meta tags, overlays
+    ├── manifest.json        # Installable PWA manifest
+    ├── sw.js                # Network-first Service Worker
+    ├── icon-192.png         # App icon (192×192)
+    ├── icon-512.png         # App icon (512×512)
+    ├── apple-touch-icon.png # iOS Home Screen icon (180×180)
+    ├── favicon-64.png       # Browser favicon (64×64)
+    ├── css/style.css        # Responsive tactical theme + mobile/touch HUD
     └── js/
-        ├── config.js        # Constants, POIs, 7 weapons, gear tiers, paces, defaults
-        ├── settings.js      # localStorage settings & career stats manager
-        ├── audio.js         # Layered procedural Web Audio (echoes, surfaces, zone hum)
-        ├── textures.js      # Procedural CanvasTexture generators (sand, grass, road, metal, water, sky)
-        ├── world.js         # 450m island, 8 POIs, sky dome, clouds, birds, swaying trees, dust
-        ├── physics.js       # Spatial grid, 2D DDA raycasting, smoke occlusion, OBB vehicles, A* nav
-        ├── entities.js      # Avatars, lean/stance/gear visuals, loot, vehicles, airdrops
-        ├── ai.js            # Archetype bots (zone rotate, red zone flee, grenade dodge, vehicle AI)
-        ├── net.js           # WebSocket multiplayer client (auto wss/ws + reconnect info + RTT ping)
-        ├── hud.js           # Cached minimap, full tactical map [M], inventory [Tab], killfeed
-        └── main.js          # Core game loop, TPP/FPP camera, lean/prone/crouch, input, match flow
+        ├── config.js        # Constants, POIs, weapons, loot metadata, grid sectors
+        ├── settings.js      # localStorage settings & career stats
+        ├── hardware.js      # OS/GPU/CPU profiler & AdaptiveScaler
+        ├── controls.js      # Multi-touch controls & Gamepad controller
+        ├── audio.js         # Layered procedural Web Audio engine
+        ├── textures.js      # Procedural diffuse + bump/height CanvasTextures
+        ├── world.js         # Island builder, PBR materials, lighting, atmosphere
+        ├── physics.js       # Spatial grid, DDA raycasting, OBB vehicles, A* nav
+        ├── entities.js      # Avatars, loot, gear/attachment helpers, vehicles, airdrops
+        ├── ai.js            # Archetype bots (zone, red zone, grenades, vehicles)
+        ├── net.js           # WebSocket client with auto-reconnect & RTT check
+        ├── hud.js           # Cached minimap, zoomable tactical map, inventory, killfeed
+        └── main.js          # Core loop, combat, shell casings, input, match flow
 ```
 
 ---
 
-## How to Play With Friends via `playit.gg` (`wap-antiques.tun.ply.gg`)
+## Play Online With Friends (`playit.gg`)
 
-1. **Start the server on your PC**:
-   - Double-click **`start_server.bat`**, OR run:
-     ```powershell
-     node server/server.js
+1. Start the local zero-dependency server:
+   - Windows: double-click **`start_server.bat`**
+   - Linux / macOS / Windows terminal:
+     ```bash
+     npm start
      ```
-   - It listens on `0.0.0.0:8080` and serves both the game web page and WebSocket endpoint (`/ws`) on the same port.
-2. **Configure your playit.gg tunnel**:
-   - Point your playit.gg tunnel (`wap-antiques.tun.ply.gg`) to local address `127.0.0.1` port **`8080`**.
-   - Test that it's live by opening `https://wap-antiques.tun.ply.gg/health` — you should see `{"ok":true,...}`.
-3. **Host & invite friends**:
-   - Open `https://wap-antiques.tun.ply.gg` (or `http://localhost:8080` on your host PC).
-   - Open the **FRIENDS** tab → enter your Callsign → click **CREATE / JOIN ROOM**.
-   - Click **COPY INVITE** and send the link to your friends (it auto-fills `?room=CODE`!).
-   - Choose **Solo vs All** or **Squad (Friends)**, **Bot Backfill** (fills empty slots up to 20/36/60 fighters), **Red Zone**, and **Friendly Fire**.
-   - Friends click **READY UP**, then you click **START MATCH (HOST)**.
+2. Point your **playit.gg** tunnel (`wap-antiques.tun.ply.gg`) to `127.0.0.1` port **`8080`**.
+3. Open **https://bas1cvisuals.github.io/boom-wars/** (or `http://localhost:8080` locally).
+4. Go to **FRIENDS** → enter Callsign → **CREATE / JOIN ROOM** → share **COPY INVITE** link (`?room=CODE`).
+5. Pick Solo vs All or Squad, Bot Backfill, Red Zone, and Friendly Fire → **READY UP** → Host clicks **START MATCH (HOST)**.
 
-> **No internet / Solo test**: Just run `start_server.bat`, open `http://localhost:8080`, and click **DEPLOY TO OUTPOST** on the **PLAY** tab.
+> **Solo Mode**: Open [https://bas1cvisuals.github.io/boom-wars/](https://bas1cvisuals.github.io/boom-wars/) directly and tap **DEPLOY TO OUTPOST** — no server required.
 
 ---
 
-## What Makes It Like PUBG
+## Controls
 
-- **Longer Tactical Match Pacing**: Choose **BLITZ (~4m)**, **STANDARD (~8m)**, or **FULL PUBG (~14m)** with 5–6 shrinking safe-zone phases and randomized target centers.
-- **Bigger Island (8 POIs)**: `TOWNSHIP`, `COMPOUND`, `CROSSROADS`, `AIRFIELD` (with runway & hangar), `OASIS` (lush grass & pond), `DOCKS` (shipping yard), `RADIO HILL` (blinking beacon), and `OUTPOST`.
-- **7-Slot Arsenal**: `AKM`, `M416`, `UMP45`, `S12K Shotgun` (8 pellets), `Kar98k` (4× scope + rangefinder), `Frag Grenade` (trajectory arc + warning beep), and `Smoke Grenade` (real opaque sight-blocking clouds).
-- **3 Stances + Corner Peeking + Camera Toggle**: Stand, Crouch (`C` / `Ctrl`), Prone (`Z`), Lean Left/Right (`Q` / `E`), and **TPP / FPP** toggle (`V`).
-- **Armor & Medical Boost System**: **Lv.1–3 Vests & Helmets**, First Aid (`H`), Bandage (`B`), **Energy Drink** (`J`), and **Painkiller** (`K`) that fill the **Boost Bar** for passive HP regeneration and bonus sprint speed!
-- **Red Zone Artillery** & **Mid-Match Supply Airdrops** with flare smoke columns and cyan map markers.
-- **Full Tactical Map (`M`)** with click-to-ping waypoints synced with teammates, **Inventory (`Tab`)**, **Chat (`Enter`)**, and **Live Stats / Debrief**.
-- **Rich Sound Design**: Layered gunshots with canyon slapback echo tails, Kar98k bolt cycles, S12K pump racks, brass casing clinks, surface-aware footsteps (sand / road / wood interior), wind shifts, blue-zone electric hum, red-zone falling whistles, multi-harmonic vehicle engine + turbo boost + horn, energy drink fizz, headshot dinks, and armor crack cues.
+| Action | Keyboard / Mouse | Gamepad |
+|---|---|---|
+| Move / Drive | `W A S D` | Left Stick |
+| Look / Aim | `Mouse` (`RMB` ADS / 4× Scope) | Right Stick (`LT` ADS) |
+| Fire | `LMB` | `RT` |
+| Jump / Eject / Brake | `Space` | `A` |
+| Crouch / Prone | `C` or `Ctrl` / `Z` | `B` / D-Pad Down |
+| Lean Left / Right | `Q` / `E` | `LB` / `RB` |
+| Sprint / Vehicle Turbo | `Shift` | `L3` |
+| Reload | `R` | `X` |
+| Weapons / Frag / Smoke | `1–7` (`G` frag, `T` smoke) | `Y` (cycle) |
+| First Aid / Bandage / Drink / Painkiller | `H` / `B` / `J` / `K` | D-Pad Up |
+| Vehicle Enter/Exit / Horn | `F` | D-Pad Right |
+| TPP / FPP Camera | `V` | `R3` |
+| Tactical Map (zoom/pan/ping) | `M` | `Back / View` |
+| Inventory & Nearby Loot | `Tab` | D-Pad Left |
+| Chat / Pause | `Enter` / `P` or `Esc` | `Start` |

@@ -1,4 +1,4 @@
-// Layered procedural Web Audio sound engine for DUSTLINE: Tactical BR.
+// Layered procedural Web Audio sound engine for Boom Wars: Tactical BR.
 // No external audio files required; supports spatial panning, canyon echo tails,
 // surface-aware footsteps, blue-zone hum, red-zone whistles, and multi-harmonic vehicles.
 

@@ -1,4 +1,4 @@
-// DUSTLINE v2.0 — Main game orchestrator connecting all modular subsystems.
+// Boom Wars v3.0 — Main game orchestrator connecting all modular subsystems.
 import { WORLD_RADIUS, ISLAND_LIMIT, PACE_CONFIG, WEAPON_DEFS, VEST_REDUCTION, HELMET_REDUCTION, BODY_HEIGHT, BODY_RADIUS, FIXED_DT, DEFAULT_PLAYIT_HOST, LOOT_META, gridSector } from './config.js';
 import { loadSettings, saveSettings, resetSettings, loadCareer, saveCareer } from './settings.js';
 import { SoundEngine } from './audio.js';

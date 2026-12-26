@@ -1,13 +1,32 @@
 {
-  "name": "dustline-pubg",
-  "version": "2.0.0",
-  "description": "DUSTLINE: Tactical Battle Royale — multi-file modular 3D web shooter with procedural Web Audio, PUBG-style pacing, and zero-dependency WebSocket multiplayer (playit.gg ready).",
+  "name": "boom-wars",
+  "version": "3.0.0",
+  "description": "Boom Wars: Realistic multi-device 3D Tactical Battle Royale with Three.js PBR textures, layered Web Audio, touch/gamepad/PWA support, adaptive GPU/CPU optimization, and zero-dependency WebSocket multiplayer (playit.gg ready).",
   "main": "server/server.js",
+  "homepage": "https://bas1cvisuals.github.io/boom-wars/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bas1cVisuals/boom-wars.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Bas1cVisuals/boom-wars/issues"
+  },
   "scripts": {
-    "start": "node server/server.js"
+    "start": "node server/server.js",
+    "check": "node --check server/server.js && node --check server/room.js && node --check server/ws.js"
   },
   "engines": {
     "node": ">=18.0.0"
   },
+  "keywords": [
+    "battle-royale",
+    "threejs",
+    "webgl",
+    "multiplayer",
+    "websocket",
+    "pwa",
+    "browser-game",
+    "boom-wars"
+  ],
   "license": "MIT"
 }

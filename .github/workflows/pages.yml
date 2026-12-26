@@ -1,8 +1,11 @@
-name: Deploy DUSTLINE to GitHub Pages
+name: Deploy Boom Wars to GitHub Pages
 
 on:
   push:
     branches: ["main"]
+    paths:
+      - "public/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

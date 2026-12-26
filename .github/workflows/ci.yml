@@ -1,0 +1,35 @@
+name: CI Syntax & Module Check
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check server syntax
+        run: npm run check
+      - name: Check client ES modules syntax
+        run: |
+          for f in public/js/*.js public/sw.js; do
+            echo "Checking $f"
+            node --input-type=module --check < "$f"
+          done
+      - name: Validate manifest.json
+        run: node -e "JSON.parse(require('fs').readFileSync('public/manifest.json','utf8')); console.log('manifest.json OK');"
