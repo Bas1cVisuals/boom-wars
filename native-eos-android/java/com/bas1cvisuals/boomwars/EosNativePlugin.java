@@ -65,7 +65,9 @@ public class EosNativePlugin extends Plugin {
     }
     try {
       Activity activity = getActivity();
-      if (activity != null) com.epicgames.mobile.eossdk.EOSSDK.init(activity);
+      if (activity != null && com.epicgames.mobile.eossdk.EOSSDK.GetActivity() != activity) {
+        com.epicgames.mobile.eossdk.EOSSDK.init(activity);
+      }
       String cacheDir = getContext().getCacheDir().getAbsolutePath();
       if (nativeInit(cacheDir, PRODUCT_ID, SANDBOX_ID, DEPLOYMENT_ID, clientId.trim(), clientSecret.trim())) {
         sInitialized = true;
@@ -92,8 +94,10 @@ public class EosNativePlugin extends Plugin {
   protected void handleOnResume() {
     super.handleOnResume();
     if (!nativeLoaded) return;
+    // IMPORTANT: Never call EOSSDK.init(activity) on the SAME Activity — it calls cleanupActivity()
+    // which resets mLoginState = NONE and prevents EOSSDK from completing the browser login redirect!
     Activity activity = getActivity();
-    if (activity != null) {
+    if (activity != null && com.epicgames.mobile.eossdk.EOSSDK.GetActivity() != activity) {
       try { com.epicgames.mobile.eossdk.EOSSDK.init(activity); } catch (Throwable ignored) {}
     }
     ensureInitialized();
