@@ -6,7 +6,7 @@
 #include <eos_auth.h>
 #include <eos_userinfo.h>
 #include <eos_logging.h>
-#include "Android/eos_android.h"
+#include "Android/eos_Android.h"
 
 static JavaVM* gJvm = nullptr;
 static jobject gPluginObj = nullptr;

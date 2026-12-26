@@ -6,3 +6,5 @@ desktop/public/
 desktop/dist/
 desktop/node_modules/
 android/
+*.apk
+*.keystore

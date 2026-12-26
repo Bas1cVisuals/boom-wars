@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(EOS_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/eos-include")
-set(EOS_UNPACKED_DIR "${CMAKE_BINARY_DIR}/../unpacked/eossdk-StaticSTDC-release/jni/${ANDROID_ABI}")
+set(EOS_UNPACKED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../build/unpacked/eossdk-StaticSTDC-release/jni/${ANDROID_ABI}")
 
 add_library(boomwars-eos SHARED eos_bridge.cpp)
 

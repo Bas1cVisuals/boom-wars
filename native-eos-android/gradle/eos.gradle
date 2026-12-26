@@ -6,15 +6,19 @@ def eosClientSecret = (findProperty('EOS_CLIENT_SECRET') ?: System.getenv('EOS_C
 
 if (eosAar.exists()) {
     android {
-        buildFeatures { buildConfig true }
+        buildFeatures {
+            buildConfig true
+            resValues true
+        }
         defaultConfig {
             buildConfigField 'String', 'EOS_CLIENT_ID', "\"${eosClientId}\""
             buildConfigField 'String', 'EOS_CLIENT_SECRET', "\"${eosClientSecret}\""
-            if (eosClientId) {
-                resValue 'string', 'eos_login_protocol_scheme', "eos.${eosClientId.toLowerCase()}"
-            }
+            resValue 'string', 'eos_login_protocol_scheme', (eosClientId ? "eos.${eosClientId.toLowerCase()}" : 'eos.boomwars.unconfigured')
             externalNativeBuild {
                 cmake { arguments '-DANDROID_STL=c++_shared' }
+            }
+            ndk {
+                abiFilters 'arm64-v8a', 'x86_64'
             }
         }
         externalNativeBuild {
@@ -33,7 +37,6 @@ if (eosAar.exists()) {
         coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
         implementation 'androidx.security:security-crypto:1.1.0-alpha06'
         implementation 'androidx.browser:browser:1.8.0'
-        implementation 'androidx.webkit:webkit:1.12.1'
     }
 
     tasks.register('unpackEosAar', Copy) {
