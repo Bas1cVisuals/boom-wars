@@ -10,10 +10,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
  * Capacitor native bridge for Epic Online Services (EOS Android SDK v1.20.1.3).
- *
- * Pre-wired with Boom Wars public EOS identifiers.
- * Client ID & Client Secret are supplied ONLY at local Gradle build time via
- * BuildConfig (EOS_CLIENT_ID / EOS_CLIENT_SECRET) — never committed to git.
  */
 @CapacitorPlugin(name = "EosNative")
 public class EosNativePlugin extends Plugin {
@@ -22,46 +18,73 @@ public class EosNativePlugin extends Plugin {
   private static final String DEPLOYMENT_ID = "66557efbecfc43298a0bf830bf0c00a1";
 
   private static boolean nativeLoaded = false;
+  private static String loadError = "";
   static {
     try {
       System.loadLibrary("EOSSDK");
       System.loadLibrary("boomwars-eos");
       nativeLoaded = true;
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
       nativeLoaded = false;
+      loadError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
   }
 
   private Handler tickHandler;
   private Runnable tickRunnable;
   private boolean initialized = false;
+  private String lastError = "";
   private PluginCall pendingLoginCall;
 
-  @Override
-  public void load() {
-    if (!nativeLoaded) return;
+  private static boolean isPlaceholder(String s) {
+    if (s == null || s.trim().isEmpty()) return true;
+    String u = s.trim().toUpperCase();
+    return u.contains("YOUR_CLIENT") || u.contains("PASTE_REAL") || u.contains("UNCONFIGURED");
+  }
+
+  private void ensureInitialized() {
+    if (initialized) return;
+    if (!nativeLoaded) {
+      lastError = "Native EOS libraries failed to load: " + loadError;
+      return;
+    }
+    String clientId = BuildConfig.EOS_CLIENT_ID;
+    String clientSecret = BuildConfig.EOS_CLIENT_SECRET;
+    if (isPlaceholder(clientId) || isPlaceholder(clientSecret)) {
+      lastError = "Placeholder EOS_CLIENT_ID / EOS_CLIENT_SECRET detected in APK. Rebuild with your real Epic BoomWarsClient ID and Secret.";
+      return;
+    }
     try {
       com.epicgames.mobile.eossdk.EOSSDK.init(getActivity());
       String cacheDir = getContext().getCacheDir().getAbsolutePath();
-      String clientId = BuildConfig.EOS_CLIENT_ID;
-      String clientSecret = BuildConfig.EOS_CLIENT_SECRET;
-      if (!clientId.isEmpty() && !clientSecret.isEmpty()) {
-        if (nativeInit(cacheDir, PRODUCT_ID, SANDBOX_ID, DEPLOYMENT_ID, clientId, clientSecret)) {
-          initialized = true;
-          startTickLoop();
+      if (nativeInit(cacheDir, PRODUCT_ID, SANDBOX_ID, DEPLOYMENT_ID, clientId.trim(), clientSecret.trim())) {
+        initialized = true;
+        lastError = "";
+        startTickLoop();
+      } else {
+        lastError = nativeGetLastError();
+        if (lastError == null || lastError.isEmpty()) {
+          lastError = "EOS_Initialize / Platform_Create failed.";
         }
       }
-    } catch (Throwable ignored) {
+    } catch (Throwable t) {
       initialized = false;
+      lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
   }
 
+  @Override
+  public void load() {
+    ensureInitialized();
+  }
+
   private void startTickLoop() {
+    if (tickHandler != null) return;
     tickHandler = new Handler(Looper.getMainLooper());
     tickRunnable = () -> {
       if (initialized) {
         nativeTick();
-        tickHandler.postDelayed(tickRunnable, 100);
+        tickHandler.postDelayed(tickRunnable, 50);
       }
     };
     tickHandler.post(tickRunnable);
@@ -81,18 +104,20 @@ public class EosNativePlugin extends Plugin {
         res.put("native", true);
         call.resolve(res);
       } else {
-        call.reject(errorMsg != null ? errorMsg : "Epic login failed.");
+        call.reject(errorMsg != null && !errorMsg.isEmpty() ? errorMsg : "Epic login failed.");
       }
     });
   }
 
   @PluginMethod
   public void getStatus(PluginCall call) {
+    ensureInitialized();
     JSObject res = new JSObject();
     res.put("nativeLoaded", nativeLoaded);
     res.put("initialized", initialized);
     res.put("loggedIn", initialized && nativeIsLoggedIn());
     res.put("displayName", initialized ? nativeGetDisplayName() : "");
+    res.put("error", lastError);
     res.put("productId", PRODUCT_ID);
     res.put("sandboxId", SANDBOX_ID);
     res.put("deploymentId", DEPLOYMENT_ID);
@@ -101,8 +126,9 @@ public class EosNativePlugin extends Plugin {
 
   @PluginMethod
   public void login(PluginCall call) {
+    ensureInitialized();
     if (!nativeLoaded || !initialized) {
-      call.reject("Native EOS SDK not initialized. Build APK with eossdk-StaticSTDC-release.aar + EOS_CLIENT_ID / EOS_CLIENT_SECRET Gradle props.");
+      call.reject(!lastError.isEmpty() ? lastError : "Native EOS SDK not initialized.");
       return;
     }
     if (pendingLoginCall != null) {
@@ -110,7 +136,7 @@ public class EosNativePlugin extends Plugin {
       return;
     }
     pendingLoginCall = call;
-    nativeLoginWithAccountPortal();
+    getActivity().runOnUiThread(this::nativeLoginWithAccountPortal);
   }
 
   @PluginMethod
@@ -123,6 +149,7 @@ public class EosNativePlugin extends Plugin {
   protected void handleOnDestroy() {
     if (tickHandler != null && tickRunnable != null) {
       tickHandler.removeCallbacks(tickRunnable);
+      tickHandler = null;
     }
     if (initialized) {
       nativeShutdown();
@@ -137,5 +164,6 @@ public class EosNativePlugin extends Plugin {
   private native void nativeLogout();
   private native boolean nativeIsLoggedIn();
   private native String nativeGetDisplayName();
+  private native String nativeGetLastError();
   private native void nativeShutdown();
 }

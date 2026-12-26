@@ -1,8 +1,12 @@
 // Drop-in Gradle fragment for linking EOS Android SDK v1.20.1.3 locally into Capacitor.
 // Apply at the bottom of android/app/build.gradle ONLY after running extract_eos_sdk.ps1.
 def eosAar = file("${projectDir}/libs/eossdk-StaticSTDC-release.aar")
-def eosClientId = (findProperty('EOS_CLIENT_ID') ?: System.getenv('EOS_CLIENT_ID') ?: '').toString()
-def eosClientSecret = (findProperty('EOS_CLIENT_SECRET') ?: System.getenv('EOS_CLIENT_SECRET') ?: '').toString()
+def eosClientId = (findProperty('EOS_CLIENT_ID') ?: System.getenv('EOS_CLIENT_ID') ?: '').toString().trim()
+def eosClientSecret = (findProperty('EOS_CLIENT_SECRET') ?: System.getenv('EOS_CLIENT_SECRET') ?: '').toString().trim()
+def eosUpper = (eosClientId + ' ' + eosClientSecret).toUpperCase()
+if (!eosClientId || !eosClientSecret || eosUpper.contains('PASTE_REAL') || eosUpper.contains('YOUR_CLIENT') || eosUpper.contains('UNCONFIGURED')) {
+    logger.warn('WARNING: EOS_CLIENT_ID / EOS_CLIENT_SECRET is empty or still a placeholder! Epic Sign-In will fail with Invalid Credentials until real BoomWarsClient credentials are supplied.')
+}
 
 if (eosAar.exists()) {
     android {

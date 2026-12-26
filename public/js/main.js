@@ -1936,7 +1936,16 @@ function refreshEosUI() {
   refreshEosUI();
 })();
 if (dom.eosLoginBtn) dom.eosLoginBtn.addEventListener('click', async () => {
-  try { await eos.beginLogin(); }
+  try {
+    const sess = await eos.beginLogin();
+    if (sess) {
+      settings.callsign = sanitizeCallsign(sess.displayName);
+      dom.mpName.value = settings.callsign;
+      saveSettings(settings);
+      refreshEosUI();
+      toast(`Signed in with Epic as ${sess.displayName}`, 2.6);
+    }
+  }
   catch (err) { toast(err.message || 'EOS not configured yet', 3.2); if (dom.eosStatus) dom.eosStatus.textContent = err.message || 'EOS unavailable.'; }
 });
 if (dom.eosLogoutBtn) dom.eosLogoutBtn.addEventListener('click', () => {

@@ -96,7 +96,7 @@ export class EosClient {
             productId: st.productId || this.config.productId,
             sandboxId: st.sandboxId || this.config.sandboxId,
             deploymentId: st.deploymentId || this.config.deploymentId,
-            reason: st.initialized ? '' : 'Native EOS SDK bundled — rebuild with EOS_CLIENT_ID & EOS_CLIENT_SECRET to activate sign-in.'
+            reason: st.initialized ? '' : (st.error || 'Native EOS SDK bundled — rebuild with real EOS_CLIENT_ID & EOS_CLIENT_SECRET to activate sign-in.')
           };
           if (st.loggedIn) {
             this._saveSession({ accountId: st.accountId || 'epic-native', displayName: st.displayName || 'EPIC PLAYER', expiresAt: Date.now() + 86400000 });
@@ -133,7 +133,7 @@ export class EosClient {
   }
 
   isConfigured() {
-    return !!(this.config && this.config.configured && this.config.clientId);
+    return !!(this.config && this.config.configured && (this.config.native || this.config.clientId));
   }
 
   isSignedIn() {
