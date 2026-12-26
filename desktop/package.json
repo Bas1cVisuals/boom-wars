@@ -1,7 +1,7 @@
 {
   "name": "boom-wars-desktop",
   "productName": "Boom Wars",
-  "version": "5.1.0",
+  "version": "5.3.0",
   "description": "Boom Wars native Windows desktop application (Electron).",
   "main": "main.js",
   "scripts": {
@@ -17,6 +17,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "icon.ico",
       "public/**/*"
     ],
     "win": {
@@ -24,10 +25,13 @@
         "nsis",
         "portable"
       ],
-      "icon": "public/icon-512.png"
+      "icon": "icon.ico"
     },
     "nsis": {
       "artifactName": "Boom-Wars-setup.exe",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true

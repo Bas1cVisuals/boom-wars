@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v5.1.0)"
+        description: "Release tag (e.g. v5.3.0)"
         required: true
-        default: "v5.1.0"
+        default: "v5.3.0"
 
 permissions:
   contents: write
@@ -77,6 +77,8 @@ jobs:
             fs.writeFileSync(p, xml);
             console.log('Patched AndroidManifest.xml with sensorLandscape');
           "
+          cp -rf assets/android-res/* android/app/src/main/res/
+          find android/app/src/main/res/mipmap-* -name "ic_launcher*.png" -exec ls -lh {} +
           npx cap sync android
       - name: Prepare signing keystore
         run: |

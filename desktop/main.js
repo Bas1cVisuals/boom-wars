@@ -16,9 +16,11 @@ if (!app.requestSingleInstanceLock()) {
 let mainWindow = null;
 
 function createWindow() {
+  const fs = require('fs');
+  const icoPath = path.join(__dirname, 'icon.ico');
   const iconBundled = path.join(__dirname, 'public', 'icon-512.png');
   const iconDev = path.join(__dirname, '..', 'public', 'icon-512.png');
-  const iconPath = require('fs').existsSync(iconBundled) ? iconBundled : iconDev;
+  const iconPath = fs.existsSync(icoPath) ? icoPath : fs.existsSync(iconBundled) ? iconBundled : iconDev;
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 760,
@@ -49,7 +51,6 @@ function createWindow() {
     callback(allowed.includes(permission));
   });
 
-  const fs = require('fs');
   const bundledIndex = path.join(__dirname, 'public', 'index.html');
   const devIndex = path.join(__dirname, '..', 'public', 'index.html');
   mainWindow.loadFile(fs.existsSync(bundledIndex) ? bundledIndex : devIndex);
