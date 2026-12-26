@@ -41,6 +41,7 @@ export class World {
     this.dustPositions = null;
     this.skyMesh = null;
     this.skyTex = null;
+    this.builtSeed = null;
 
     this.hemi = new T.HemisphereLight('#ffe5be', '#5c6658', 1.9);
     scene.add(this.hemi);
@@ -422,6 +423,7 @@ export class World {
 
     this._rebuildGrid();
     this.pois = POIS;
+    this.builtSeed = seed;
   }
 
   _tempFree(x, z, r) {

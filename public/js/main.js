@@ -411,12 +411,18 @@ function freeSpot(minR = 12, maxR = 185) {
 }
 
 // Match initialization (shared by Solo & Multiplayer!)
-function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true) {
-  clearMatch();
-  seed = (matchSeed >>> 0) || ((Date.now() & 0xffffffff) || 9182);
-  world.build(seed);
-  physics.rebuildNav();
-  hud.invalidateMapBase();
+let isDeploying = false;
+function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true, forceRebuild = false) {
+  if (isDeploying) return;
+  isDeploying = true;
+  try {
+    clearMatch();
+    seed = (matchSeed >>> 0) || ((Date.now() & 0xffffffff) || 9182);
+    if (forceRebuild || world.builtSeed !== seed || world.blockers.length === 0) {
+      world.build(seed);
+      physics.rebuildNav();
+      hud.invalidateMapBase();
+    }
 
   elapsed = 0; aiTime = 0; flightTime = 0; insertion = true; combatStarted = false;
   zoneTargetX = ztx; zoneTargetZ = ztz;
@@ -494,8 +500,14 @@ function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true)
   sound.unlock(); sound.applyMix(true);
   renderer.domElement.focus();
   updateCamera(true, FIXED_DT); updateHUD();
-  toast('AIRCRAFT / Press SPACE to eject over any POI · [M] Map · [Tab] Inventory', 4);
   tryLock();
+  } catch (err) {
+    state = 'lobby';
+    dom.menu.hidden = false; dom.hud.hidden = true; dom.pauseBtn.hidden = true;
+    throw err;
+  } finally {
+    isDeploying = false;
+  }
 }
 
 // Combat / Damage / Weapons
@@ -1262,8 +1274,8 @@ function updateHUD() {
     hud.setText(dom.dropAlt, `ALT ${alt}m`); hud.setText(dom.dropAboard, `${aboard} ABOARD`);
     hud.setText(dom.dropTitle, player.airState === 'plane' ? 'CHOOSE YOUR DROP' : player.airState === 'fall' ? 'FREEFALL' : 'PARACHUTE');
     dom.dropBtn.hidden = player.airState === 'chute';
-    dom.dropBtn.disabled = player.airState === 'plane' && flightTime < 2;
-    hud.setText(dom.dropBtn, player.airState === 'plane' ? (flightTime < 2 ? 'APPROACHING…' : 'SPACE — JUMP') : 'SPACE — CHUTE');
+    dom.dropBtn.disabled = player.airState === 'plane' && flightTime < 0.6;
+    hud.setText(dom.dropBtn, player.airState === 'plane' ? (flightTime < 0.6 ? 'PREPARING DROP…' : 'TAP / SPACE — JUMP') : 'TAP / SPACE — CHUTE');
     hud.setWidth(dom.dropFill, player.airState === 'plane' ? flightTime / 22 * 100 : alt / 82 * 100);
   }
 
@@ -1306,7 +1318,8 @@ function updateHUD() {
   hud.updateKillfeed(feed, aiTime, settings.showKillfeed);
   hud.updateInventory(player, weapons);
   const mapState = { zone, redZone, player, yaw, bots, remotePlayers, vehicles, airdrops, pings, teamPings, grenades, aircraft, cargoPlane, aiTime };
-  hud.drawMinimap(world, mapState, settings.minimapSize);
+  const effMapSize = window.innerWidth <= 860 ? Math.min(104, settings.minimapSize) : settings.minimapSize;
+  hud.drawMinimap(world, mapState, effMapSize);
   hud.drawBigMap(world, mapState);
   if (multiplayer) dom.mpPing.textContent = net.rtt;
 }
@@ -1442,7 +1455,9 @@ dom.deployBtn.addEventListener('click', () => {
     else {
       multiplayer = false; activePace = settings.pace; activeLobbySize = settings.lobbySize; activeRedZone = settings.redZone;
       const za = Math.random() * Math.PI * 2, zr = 25 + Math.random() * 68;
-      startMatchLocal((Date.now() & 0xffffffff) || 9182, Math.cos(za) * zr, Math.sin(za) * zr, null, true);
+      // Reuse initial lobby island seed on first deploy so the map doesn't jump/rebuild unnecessarily
+      const matchSeed = state === 'lobby' && world.builtSeed ? world.builtSeed : ((Date.now() & 0xffffffff) || 9182);
+      startMatchLocal(matchSeed, Math.cos(za) * zr, Math.sin(za) * zr, null, true, false);
     }
   } catch (err) {
     console.error(err);
@@ -1451,9 +1466,15 @@ dom.deployBtn.addEventListener('click', () => {
   }
 });
 dom.restartBtn.addEventListener('click', () => {
-  multiplayer = false; activePace = settings.pace; activeLobbySize = settings.lobbySize; activeRedZone = settings.redZone;
-  const za = Math.random() * Math.PI * 2, zr = 25 + Math.random() * 68;
-  startMatchLocal((Date.now() & 0xffffffff) || 9182, Math.cos(za) * zr, Math.sin(za) * zr, null, true);
+  try {
+    multiplayer = false; activePace = settings.pace; activeLobbySize = settings.lobbySize; activeRedZone = settings.redZone;
+    const za = Math.random() * Math.PI * 2, zr = 25 + Math.random() * 68;
+    startMatchLocal((Date.now() & 0xffffffff) || 9182, Math.cos(za) * zr, Math.sin(za) * zr, null, true, true);
+  } catch (err) {
+    console.error(err);
+    dom.errorBox.hidden = false;
+    dom.errorBox.textContent = `Match start failed: ${err.message || err}`;
+  }
 });
 dom.pauseBtn.addEventListener('click', pauseGame);
 dom.muteBtn.addEventListener('click', () => {
@@ -1464,7 +1485,7 @@ dom.fullBtn.addEventListener('click', () => {
   if (!document.fullscreenElement) dom.gameShell.requestFullscreen && dom.gameShell.requestFullscreen().catch(() => {});
   else document.exitFullscreen && document.exitFullscreen().catch(() => {});
 });
-dom.dropBtn.addEventListener('click', () => { if (player.airState === 'plane' && flightTime >= 2) { player.airState = 'fall'; player.model.root.visible = true; sound.event('jump'); } else if (player.airState === 'fall') { player.airState = 'chute'; player.chute.visible = true; sound.event('chute'); } });
+dom.dropBtn.addEventListener('click', () => { if (player.airState === 'plane' && flightTime >= 0.6) { player.airState = 'fall'; player.model.root.visible = true; sound.event('jump'); } else if (player.airState === 'fall') { player.airState = 'chute'; player.chute.visible = true; sound.event('chute'); } });
 dom.vehicleBtn.addEventListener('click', useVehicle);
 dom.weaponSlots.addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchWeapon(Number(b.dataset.w)); });
 dom.invBody.addEventListener('click', e => { const b = e.target.closest('.inv-use'); if (b) { startItem(b.dataset.use); dom.invOverlay.hidden = true; tryLock(); } });

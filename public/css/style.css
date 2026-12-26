@@ -185,12 +185,12 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 #wRes{font-size:15px;color:var(--muted)}
 .small{font:9px "Courier New",monospace;color:var(--muted);margin-top:3px}
 
-#dropPanel{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);width:min(380px,calc(100% - 28px));padding:12px 15px;background:var(--ink-soft);border-top:2px solid var(--accent);text-align:center;pointer-events:auto}
+#dropPanel{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);width:min(380px,calc(100% - 28px));padding:12px 15px;background:var(--ink-soft);border-top:2px solid var(--accent);text-align:center;pointer-events:auto;z-index:4}
 .drop-row{display:flex;justify-content:space-between;font:9.5px "Courier New",monospace;color:var(--muted);margin-bottom:6px}
 #dropTitle{font-size:17px;font-weight:900;letter-spacing:1px}
 #dropHint{font:10.5px "Courier New",monospace;color:var(--muted);margin:5px 0 8px}
-#dropBtn{width:100%;padding:9px;margin-bottom:8px}
-#vehiclePrompt{position:absolute;left:50%;bottom:146px;transform:translateX(-50%);background:var(--ink-soft);border-left:3px solid var(--accent);padding:8px 12px;pointer-events:auto;font:10.5px "Courier New",monospace;display:flex;align-items:center;gap:10px}
+#dropBtn{width:100%;padding:11px;margin-bottom:8px;font-size:13px;letter-spacing:1px}
+#vehiclePrompt{position:absolute;left:50%;bottom:146px;transform:translateX(-50%);background:var(--ink-soft);border-left:3px solid var(--accent);padding:8px 12px;pointer-events:auto;font:10.5px "Courier New",monospace;display:flex;align-items:center;gap:10px;z-index:4}
 #vehicleBtn{padding:6px 10px;font:10px "Courier New",monospace}
 
 /* Full Map & Inventory Overlays */
@@ -208,15 +208,52 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 
 #hurt{position:absolute;z-index:1;inset:56px 0 0;border:0 solid var(--crit);pointer-events:none}
 #healFlash{position:absolute;z-index:1;inset:56px 0 0;border:6px solid var(--heal);opacity:0;pointer-events:none}
-#toast{position:absolute;z-index:10;left:50%;bottom:188px;transform:translateX(-50%);background:rgba(16,27,23,.95);border-left:3px solid var(--accent);padding:9px 15px;font:11px "Courier New",monospace;pointer-events:none;max-width:90%;text-align:center}
+#toast{position:absolute;z-index:10;left:50%;top:116px;transform:translateX(-50%);background:rgba(16,27,23,.95);border-left:3px solid var(--accent);padding:8px 14px;font:11px "Courier New",monospace;pointer-events:none;max-width:min(460px,92vw);text-align:center}
 
 @media(max-width:860px){
+  #top{height:48px;padding:0 10px}
+  .brand-mark{width:26px;height:26px;font-size:17px}
+  .brand-name{font-size:14px;letter-spacing:2px}
+  .brand-sub,#netBadge{display:none}
+  .top-actions{gap:4px}
+  .top-actions button{padding:6px 7px;font-size:9px}
+  #menu{inset:48px 0 0;padding:10px;align-items:flex-start}
+  .panel{padding:14px 14px}
+  #hud{inset:48px 0 0;overflow:hidden}
   .opt-grid,.mp-grid,.keys-grid,.inv-grid,.career-grid{grid-template-columns:1fr 1fr}
-  #weaponSlots{bottom:104px}
-  #weaponSlots button{min-width:44px;font-size:7.5px}
-  .vitals{width:190px;padding:8px}
-  .ammo-panel{min-width:140px;padding:8px}
-  .ammo-num{font-size:26px}
-  #compass{padding:5px 9px;font-size:10px;gap:6px}
+  .top-left{left:8px;top:8px;gap:4px}
+  .mstat{min-width:40px;padding:4px 6px}
+  .mstat span{font-size:7px}
+  .mstat strong{font-size:14px}
+  .top-center{left:8px;right:120px;top:56px;transform:none;align-items:flex-start;gap:4px}
+  #compass{padding:4px 8px;font-size:9px;gap:6px;letter-spacing:.6px;max-width:100%}
   #zoneDist{display:none}
+  #zoneNotice{padding:3px 7px;font-size:8.5px;max-width:100%}
+  #redZoneBanner{padding:3px 7px;font-size:8px}
+  .map-wrap{right:8px;top:8px}
+  .map-caption{font-size:8px;padding:2px 4px}
+  #killfeed{right:8px;top:128px;font-size:8px;max-width:180px}
+  #toast{top:116px;font-size:9.5px;padding:6px 10px;max-width:calc(100% - 16px)}
+  .vitals{left:8px;bottom:8px;width:calc(52% - 12px);padding:7px 8px}
+  .v-head{font-size:8px;gap:3px;margin-bottom:4px}
+  .v-head span{padding:1px 3px;font-size:7.5px}
+  .v-head strong{font-size:13px}
+  .v-foot{font-size:7.5px;margin-top:4px}
+  .ammo-panel{right:8px;bottom:8px;min-width:0;width:calc(48% - 12px);padding:7px 8px}
+  .gun-lbl{font-size:8.5px}
+  .ammo-num{font-size:22px}
+  #wRes{font-size:11px}
+  .small{font-size:7.5px}
+  #vehHud{right:8px;bottom:92px;width:155px;padding:5px 8px}
+  #weaponSlots{left:8px;right:8px;bottom:92px;transform:none;overflow-x:auto}
+  #weaponSlots button{flex:1;min-width:44px;font-size:7.5px;padding:6px 2px}
+  #dropPanel{bottom:146px;padding:9px 11px;width:calc(100% - 16px)}
+  #dropTitle{font-size:14px}
+  #dropHint{font-size:9.5px;margin:3px 0 6px}
+  #dropBtn{padding:9px;margin-bottom:6px;font-size:11.5px}
+  #vehiclePrompt{bottom:146px;font-size:9.5px;padding:6px 10px}
+  #actionBox{bottom:146px;min-width:150px;padding:5px 10px;font-size:9px}
+  .chat-log{left:8px;bottom:146px;width:200px}
+  .chat-input{left:8px;bottom:146px;width:200px}
+  #hurt,#healFlash,.overlay{inset:48px 0 0}
 }
