@@ -1,5 +1,6 @@
 // Minimap (cached base), Full Tactical Map (M), Inventory (Tab), compass, banners, and debrief.
-import { WORLD_RADIUS, POIS, WEAPON_DEFS } from './config.js';
+import { WORLD_RADIUS, POIS, WEAPON_DEFS, LOOT_META } from './config.js';
+import { computeCarryWeight, backpackCap } from './entities.js';
 
 export function formatTime(n) {
   n = Math.max(0, Math.floor(n));
@@ -16,6 +17,33 @@ export class HudManager {
     this.bigMapBase = null;
     this.bigMapBaseSize = 0;
     this.lastFeedKey = '';
+    this.lastNearKey = '';
+    this.mapView = { zoom: 1, panX: 0, panY: 0 };
+  }
+
+  resetMapView() {
+    this.mapView.zoom = 1;
+    this.mapView.panX = 0;
+    this.mapView.panY = 0;
+  }
+
+  zoomMap(delta) {
+    this.mapView.zoom = Math.max(1, Math.min(4, this.mapView.zoom + delta));
+    if (this.mapView.zoom === 1) { this.mapView.panX = 0; this.mapView.panY = 0; }
+  }
+
+  panMap(dx, dy, size) {
+    const lim = Math.max(0, (this.mapView.zoom - 1) * size * 0.48);
+    this.mapView.panX = Math.max(-lim, Math.min(lim, this.mapView.panX + dx));
+    this.mapView.panY = Math.max(-lim, Math.min(lim, this.mapView.panY + dy));
+  }
+
+  screenToWorldMap(px, py, size) {
+    const c = size / 2;
+    const s = (size * 0.44) / WORLD_RADIUS;
+    const ux = (px - c - this.mapView.panX) / this.mapView.zoom + c;
+    const uy = (py - c - this.mapView.panY) / this.mapView.zoom + c;
+    return { x: (ux - c) / s, z: (uy - c) / s };
   }
 
   setText(el, text) {
@@ -67,10 +95,28 @@ export class HudManager {
       }
     }
     if (showLabels) {
+      // Tactical sector grid A-H / 1-8
+      ctx.strokeStyle = 'rgba(232,247,242,0.14)';
+      ctx.lineWidth = 0.8;
+      const gSize = WORLD_RADIUS * 2 * s;
+      const x0 = c - gSize / 2, y0 = c - gSize / 2;
+      const step = gSize / 8;
+      for (let i = 0; i <= 8; i++) {
+        ctx.beginPath(); ctx.moveTo(x0 + i * step, y0); ctx.lineTo(x0 + i * step, y0 + gSize); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x0, y0 + i * step); ctx.lineTo(x0 + gSize, y0 + i * step); ctx.stroke();
+      }
+      ctx.font = 'bold 9px "Courier New", monospace';
+      ctx.fillStyle = 'rgba(232,247,242,0.45)';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 8; i++) {
+        ctx.fillText('ABCDEFGH'[i], x0 + (i + 0.5) * step, y0 - 4);
+        ctx.fillText(String(i + 1), x0 - 8, y0 + (i + 0.5) * step + 3);
+      }
+
       ctx.font = 'bold 10px "Courier New", monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(241,239,229,0.88)';
-      ctx.strokeStyle = 'rgba(18,30,26,0.85)';
+      ctx.fillStyle = 'rgba(241,239,229,0.9)';
+      ctx.strokeStyle = 'rgba(18,30,26,0.88)';
       ctx.lineWidth = 3;
       for (let i = 0; i < POIS.length; i++) {
         const p = POIS[i];
@@ -265,7 +311,8 @@ export class HudManager {
     if (!canvas || this.dom.bigMapOverlay.hidden) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const size = Math.min(540, Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.78));
+    const size = Math.min(540, Math.floor(Math.min(window.innerWidth - 36, window.innerHeight - 150)));
+    if (size < 180) return;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     if (!this.bigMapBase || this.bigMapBaseSize !== size) {
       this.bigMapBaseSize = size;
@@ -276,10 +323,18 @@ export class HudManager {
     if (canvas.width !== px || canvas.height !== px) { canvas.width = canvas.height = px; }
     canvas.style.width = size + 'px';
     canvas.style.height = size + 'px';
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.bigMapBase, 0, 0);
+    const c = size / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0f1a17';
+    ctx.fillRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(c + this.mapView.panX, c + this.mapView.panY);
+    ctx.scale(this.mapView.zoom, this.mapView.zoom);
+    ctx.translate(-c, -c);
+    ctx.drawImage(this.bigMapBase, 0, 0, size, size);
     this._drawDynamicOverlay(ctx, size, state);
+    ctx.restore();
+    if (this.dom.mapZoomLabel) this.setText(this.dom.mapZoomLabel, `${this.mapView.zoom.toFixed(1)}×`);
   }
 
   updateKillfeed(feed, aiTime, enabled) {
@@ -301,15 +356,71 @@ export class HudManager {
     }
   }
 
-  updateInventory(player, weapons) {
+  updateInventory(player, weapons, loot = []) {
     if (!this.dom.invBody || this.dom.invOverlay.hidden) return;
-    this.setText(this.dom.invVest, `LV.${player.vestLv} VEST (${Math.ceil(player.shield)})`);
-    this.setText(this.dom.invHelmet, `LV.${player.helmetLv} HELMET`);
+    const cap = backpackCap(player.bagLv);
+    const weight = computeCarryWeight(player, weapons);
+    this.setText(this.dom.invVest, `LV.${player.vestLv} (${Math.ceil(player.shield)})`);
+    this.setText(this.dom.invHelmet, `LV.${player.helmetLv}`);
+    if (this.dom.invBag) this.setText(this.dom.invBag, `LV.${player.bagLv}`);
+    if (this.dom.invWeightTxt) this.setText(this.dom.invWeightTxt, `${weight} / ${cap}`);
+    if (this.dom.invWeightBar) this.setWidth(this.dom.invWeightBar, (weight / cap) * 100);
+    if (this.dom.invAttComp) this.setText(this.dom.invAttComp, player.hasComp ? 'EQUIPPED' : 'EMPTY');
+    if (this.dom.invAttMag) this.setText(this.dom.invAttMag, player.hasExtMag ? 'EQUIPPED' : 'EMPTY');
+    if (this.dom.invAttScope) this.setText(this.dom.invAttScope, player.hasScope ? '4× READY' : 'EMPTY');
     this.setText(this.dom.invMeds, player.medkits);
     this.setText(this.dom.invBandages, player.bandages);
     this.setText(this.dom.invDrinks, player.drinks);
     this.setText(this.dom.invPains, player.painkillers);
     this.setText(this.dom.invFrags, weapons[5].ammo);
     this.setText(this.dom.invSmokes, weapons[6].ammo);
+
+    if (this.dom.invWeapons) {
+      let wk = '';
+      for (let i = 0; i < 5; i++) wk += `${weapons[i].ammo}/${weapons[i].reserve}|`;
+      if (this.lastWeaponsKey !== wk) {
+        this.lastWeaponsKey = wk;
+        this.dom.invWeapons.replaceChildren();
+        for (let i = 0; i < 5; i++) {
+          const w = weapons[i];
+          const div = document.createElement('div');
+          div.className = 'inv-wcard';
+          div.innerHTML = `<span>${i + 1}. ${w.name}</span><strong>${w.ammo} / ${w.reserve}</strong>`;
+          this.dom.invWeapons.appendChild(div);
+        }
+      }
+    }
+
+    if (this.dom.invNearby) {
+      const near = [];
+      for (let i = 0; i < loot.length && near.length < 10; i++) {
+        const l = loot[i];
+        if (!l.active) continue;
+        const d = Math.hypot(l.pos.x - player.pos.x, l.pos.z - player.pos.z);
+        if (d <= 6.5) near.push({ l, d });
+      }
+      near.sort((a, b) => a.d - b.d);
+      const nk = near.map(n => `${n.l.id}:${n.l.type}`).join('|');
+      if (nk !== this.lastNearKey) {
+        this.lastNearKey = nk;
+        this.dom.invNearby.replaceChildren();
+        if (!near.length) {
+          const empty = document.createElement('div');
+          empty.className = 'inv-empty';
+          empty.textContent = 'No loot within 6.5m.';
+          this.dom.invNearby.appendChild(empty);
+        } else {
+          for (const { l, d } of near) {
+            const meta = LOOT_META[l.type] || { name: l.type.toUpperCase() };
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'inv-pick';
+            b.dataset.pick = String(l.id);
+            b.innerHTML = `<span>${meta.name}</span><strong>${d.toFixed(1)}m · TAKE</strong>`;
+            this.dom.invNearby.appendChild(b);
+          }
+        }
+      }
+    }
   }
 }

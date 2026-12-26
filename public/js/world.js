@@ -45,19 +45,24 @@ export class World {
 
     this.hemi = new T.HemisphereLight('#ffe5be', '#5c6658', 1.9);
     scene.add(this.hemi);
-    this.sun = new T.DirectionalLight('#ffd49b', 2.45);
+    this.sun = new this.T.DirectionalLight('#ffd49b', 2.45);
     this.sun.position.set(-125, 112, 75);
     this.sun.castShadow = !!settings.shadows;
-    this.sun.shadow.mapSize.set(settings.quality === 'ultra' ? 2048 : settings.quality === 'low' ? 512 : 1024, settings.quality === 'ultra' ? 2048 : settings.quality === 'low' ? 512 : 1024);
-    this.sun.shadow.camera.left = -225;
-    this.sun.shadow.camera.right = 225;
-    this.sun.shadow.camera.top = 225;
-    this.sun.shadow.camera.bottom = -225;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.camera.left = -120;
+    this.sun.shadow.camera.right = 120;
+    this.sun.shadow.camera.top = 120;
+    this.sun.shadow.camera.bottom = -120;
     this.sun.shadow.camera.near = 15;
     this.sun.shadow.camera.far = 420;
     this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.09;
+    this.sun.shadow.normalBias = 0.08;
     scene.add(this.sun);
+    if (this.sun.target) scene.add(this.sun.target);
+    this.sunOffset = [-115, 112, 70];
+    this.maxClouds = 20;
+    this.dustCount = 140;
+    this.ownedGeos = [];
 
     this.flashLight = new T.PointLight('#ffbd7a', 0, 22, 2);
     scene.add(this.flashLight);
@@ -181,6 +186,7 @@ export class World {
     if (this.sun.color && this.sun.color.set) this.sun.color.set(preset.sunColor);
     this.sun.intensity = preset.sunInt;
     this.sun.position.set(preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]);
+    this.sunOffset = [preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]];
     this.sunDisc.position.set(preset.sunPos[0] * 2.1, preset.sunPos[1] * 2.1, preset.sunPos[2] * 2.1);
     if (this.skyMesh) {
       if (this.skyTex && this.skyTex.dispose) this.skyTex.dispose();
@@ -194,11 +200,38 @@ export class World {
     }
   }
 
+  applyQualityProfile(profile, shadowsOverride = true) {
+    if (!profile) return;
+    this.maxClouds = profile.cloudCount || 14;
+    this.dustCount = profile.dustCount || 80;
+    const cast = !!(profile.shadows && shadowsOverride);
+    this.sun.castShadow = cast;
+    const s = profile.shadowSize || 1024;
+    if (this.sun.shadow && this.sun.shadow.mapSize) {
+      this.sun.shadow.mapSize.set(s, s);
+      if (this.sun.shadow.map && this.sun.shadow.map.dispose) {
+        this.sun.shadow.map.dispose();
+        this.sun.shadow.map = null;
+      }
+    }
+    const r = profile.shadowRange || 110;
+    if (this.sun.shadow && this.sun.shadow.camera) {
+      const sc = this.sun.shadow.camera;
+      sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r;
+      if (sc.updateProjectionMatrix) sc.updateProjectionMatrix();
+    }
+    if (this.scene.fog) {
+      this.scene.fog.near = profile.fogNear || 135;
+      this.scene.fog.far = profile.fogFar || 340;
+    }
+  }
+
   updateAtmosphere(dt, aiTime, playerPos, showClouds = true, showParticles = true) {
     for (let i = 0; i < this.clouds.length; i++) {
       const c = this.clouds[i];
-      c.g.visible = showClouds;
-      if (!showClouds) continue;
+      const vis = showClouds && i < this.maxClouds;
+      c.g.visible = vis;
+      if (!vis) continue;
       c.g.position.x += c.speed * dt;
       if (c.g.position.x > 280) c.g.position.x = -280;
     }
@@ -220,11 +253,18 @@ export class World {
       this.textures.water.offset.x = (this.textures.water.offset.x + dt * 0.015) % 1;
       this.textures.water.offset.y = (this.textures.water.offset.y + dt * 0.008) % 1;
     }
+    // Keep shadow frustum centered near player for razor-sharp shadows at lower GPU cost
+    if (playerPos && this.sun.castShadow && this.sun.target) {
+      this.sun.target.position.set(playerPos.x, 0, playerPos.z);
+      this.sun.position.set(playerPos.x + this.sunOffset[0], this.sunOffset[1], playerPos.z + this.sunOffset[2]);
+    }
     if (this.dustPoints) {
       this.dustPoints.visible = showParticles;
       if (showParticles && playerPos && this.dustPositions) {
         const dp = this.dustPositions;
-        for (let i = 0; i < 140; i++) {
+        const limit = Math.min(140, this.dustCount);
+        if (this.dustPoints.geometry.setDrawRange) this.dustPoints.geometry.setDrawRange(0, limit);
+        for (let i = 0; i < limit; i++) {
           const ix = i * 3;
           dp[ix] += dt * 2.8;
           dp[ix + 1] += Math.sin(aiTime * 1.2 + i) * 0.14 * dt;
@@ -243,6 +283,11 @@ export class World {
   }
 
   build(seed = 4721) {
+    // Dispose per-build geometries to avoid GPU memory leaks across map rebuilds
+    for (let i = 0; i < this.ownedGeos.length; i++) {
+      if (this.ownedGeos[i] && this.ownedGeos[i].dispose) this.ownedGeos[i].dispose();
+    }
+    this.ownedGeos.length = 0;
     // Clear previous world if rebuilding with a new multiplayer seed
     this.group.clear();
     this.blockers.length = 0;
@@ -264,7 +309,9 @@ export class World {
 
     // Ocean & island
     this.waterMesh = this.mesh(this.geos.cyl, '#5f8786', 0, -2.6, 0, 520, 2, 520, this.group, false, false, waterOpts);
-    const island = new this.T.Mesh(new this.T.CylinderGeometry(WORLD_RADIUS + 8, WORLD_RADIUS + 18, 3.2, 72), this.material('#b5ba95', sandOpts));
+    const islandGeo = new this.T.CylinderGeometry(WORLD_RADIUS + 8, WORLD_RADIUS + 18, 3.2, 56);
+    this.ownedGeos.push(islandGeo);
+    const island = new this.T.Mesh(islandGeo, this.material('#b5ba95', sandOpts));
     island.position.y = -1.62; island.receiveShadow = true; this.group.add(island);
     this.mesh(this.geos.cyl, '#c0b58d', 0, -0.2, 0, 200, 0.32, 200, this.group, false, true, sandOpts);
 

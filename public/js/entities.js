@@ -1,5 +1,23 @@
 // Avatars, remote multiplayer players, loot & gear tiers, vehicles, and airdrop crates.
-import { BOT_NAMES, WEAPON_DEFS } from './config.js';
+import { BOT_NAMES, WEAPON_DEFS, LOOT_META, BACKPACK_CAPACITY } from './config.js';
+
+export function computeCarryWeight(player, weapons) {
+  if (!player) return 0;
+  let total = player.medkits * LOOT_META.medkit.w + player.bandages * LOOT_META.bandage.w +
+    player.drinks * LOOT_META.drink.w + player.painkillers * LOOT_META.painkiller.w;
+  if (weapons && weapons[5]) total += weapons[5].ammo * LOOT_META.frag.w;
+  if (weapons && weapons[6]) total += weapons[6].ammo * LOOT_META.smoke.w;
+  return total;
+}
+
+export function backpackCap(bagLv = 1) {
+  return BACKPACK_CAPACITY[Math.max(0, Math.min(3, bagLv || 0))] || 140;
+}
+
+export function effectiveMagSize(wDef, hasExtMag) {
+  if (!wDef || wDef.kind === 'grenade' || wDef.kind === 'smoke') return wDef ? wDef.size : 0;
+  return hasExtMag ? Math.ceil(wDef.size * 1.35) : wDef.size;
+}
 
 export function makeAvatar(T, world, parent, isPlayer, index, remoteTeam = false) {
   const root = new T.Group();
@@ -132,6 +150,10 @@ export function createEntity(T, world, parent, isPlayer, index, pos, rand, nameO
     boost: 0,
     vestLv: isPlayer ? 1 : 0,
     helmetLv: isPlayer ? 1 : 0,
+    bagLv: isPlayer ? 1 : 0,
+    hasComp: false,
+    hasExtMag: false,
+    hasScope: false,
     alive: true,
     vy: 0,
     grounded: true,
@@ -257,6 +279,7 @@ export function createLootItem(T, world, parent, id, pos, type, phase) {
   const colors = {
     ammo: '#d6dbb5', medkit: '#f2efe6', bandage: '#d8e0d8', drink: '#5be3d0', painkiller: '#ffcf6e',
     vest2: '#6ec4b4', vest3: '#f0b85e', helmet2: '#6ec4b4', helmet3: '#f0b85e',
+    bag2: '#6aa586', bag3: '#e8a856', comp: '#9ec4d8', extmag: '#b6c9e0', scope4: '#6ef2df',
     frag: '#ff9652', smoke: '#c4d8d4'
   };
   const col = colors[type] || '#d6dbb5';
@@ -279,6 +302,12 @@ export function createLootItem(T, world, parent, id, pos, type, phase) {
   } else if (type === 'helmet2' || type === 'helmet3') {
     world.mesh(world.geos.sphere, col, 0, 0.08, 0, 0.36, 0.3, 0.36, root, false, true);
     world.box('#24382f', 0, -0.02, -0.28, 0.38, 0.12, 0.1, root, false, false);
+  } else if (type === 'bag2' || type === 'bag3') {
+    world.box(col, 0, 0, 0, 0.52, 0.62, 0.34, root, false, true);
+    world.box('#2e3e34', 0, 0.12, 0.19, 0.38, 0.2, 0.08, root, false, false);
+  } else if (type === 'comp' || type === 'extmag' || type === 'scope4') {
+    world.box('#263e36', 0, 0, 0, type === 'scope4' ? 0.24 : 0.42, 0.22, type === 'extmag' ? 0.44 : 0.58, root, false, true);
+    world.box(col, 0, 0.14, 0, 0.18, 0.07, 0.34, root, false, false);
   } else if (type === 'frag' || type === 'smoke') {
     world.mesh(world.geos.sphere, type === 'smoke' ? '#b2cac5' : '#586e5d', 0, 0, 0, 0.24, 0.32, 0.24, root, false, true);
     world.box(col, 0, 0.29, 0, 0.12, 0.1, 0.14, root, false, false);

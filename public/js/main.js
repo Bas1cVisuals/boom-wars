@@ -1,13 +1,15 @@
 // DUSTLINE v2.0 — Main game orchestrator connecting all modular subsystems.
-import { WORLD_RADIUS, ISLAND_LIMIT, PACE_CONFIG, WEAPON_DEFS, VEST_REDUCTION, HELMET_REDUCTION, BODY_HEIGHT, BODY_RADIUS, FIXED_DT, DEFAULT_PLAYIT_HOST } from './config.js';
+import { WORLD_RADIUS, ISLAND_LIMIT, PACE_CONFIG, WEAPON_DEFS, VEST_REDUCTION, HELMET_REDUCTION, BODY_HEIGHT, BODY_RADIUS, FIXED_DT, DEFAULT_PLAYIT_HOST, LOOT_META, gridSector } from './config.js';
 import { loadSettings, saveSettings, resetSettings, loadCareer, saveCareer } from './settings.js';
 import { SoundEngine } from './audio.js';
 import { World } from './world.js';
 import { Physics } from './physics.js';
-import { createEntity, makeChute, makeVehicle, createLootItem, applyWeaponVisual, applyGearVisual } from './entities.js';
+import { createEntity, makeChute, makeVehicle, createLootItem, applyWeaponVisual, applyGearVisual, computeCarryWeight, backpackCap, effectiveMagSize } from './entities.js';
 import { updateBots } from './ai.js';
 import { NetClient, detectDefaultServerUrl } from './net.js';
 import { HudManager, formatTime } from './hud.js';
+import { detectHardware, resolveQualityProfile, AdaptiveScaler } from './hardware.js';
+import { TouchController, GamepadController } from './controls.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (n, a, b) => (n < a ? a : n > b ? b : n);
@@ -43,9 +45,15 @@ const dom = {
   weaponSlots: $('weaponSlots'), vehHud: $('vehHud'), vehHpTxt: $('vehHpTxt'), vehHpBar: $('vehHpBar'), vehBoostBar: $('vehBoostBar'),
   wName: $('wName'), wMag: $('wMag'), wRes: $('wRes'), wHint: $('wHint'),
   bigMapOverlay: $('bigMapOverlay'), bigMapCanvas: $('bigMapCanvas'), closeMapBtn: $('closeMapBtn'),
+  mapZoomInBtn: $('mapZoomInBtn'), mapZoomOutBtn: $('mapZoomOutBtn'), mapResetBtn: $('mapResetBtn'), mapZoomLabel: $('mapZoomLabel'),
   invOverlay: $('invOverlay'), invBody: $('invBody'), closeInvBtn: $('closeInvBtn'),
-  invVest: $('invVest'), invHelmet: $('invHelmet'), invMeds: $('invMeds'), invBandages: $('invBandages'),
+  invVest: $('invVest'), invHelmet: $('invHelmet'), invBag: $('invBag'),
+  invWeightTxt: $('invWeightTxt'), invWeightBar: $('invWeightBar'),
+  invAttComp: $('invAttComp'), invAttMag: $('invAttMag'), invAttScope: $('invAttScope'),
+  invMeds: $('invMeds'), invBandages: $('invBandages'),
   invDrinks: $('invDrinks'), invPains: $('invPains'), invFrags: $('invFrags'), invSmokes: $('invSmokes'),
+  invWeapons: $('invWeapons'), invNearby: $('invNearby'),
+  touchHud: $('touchHud'), hwSummary: $('hwSummary'), perfBadge: $('perfBadge'), glLostBanner: $('glLostBanner'),
   gameShell: $('gameShell')
 };
 const slotBtns = Array.from(dom.weaponSlots.children);
@@ -62,24 +70,70 @@ if (!window.THREE) {
   throw new Error('THREE missing');
 }
 const T = window.THREE;
-const renderer = new T.WebGLRenderer({ antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
+const initialHw = detectHardware(null);
+let activeProfile = resolveQualityProfile(settings.quality, initialHw.tier);
+const renderer = new T.WebGLRenderer({ antialias: activeProfile.antialias, powerPreference: activeProfile.key === 'low' ? 'low-power' : 'high-performance' });
+const hw = detectHardware(renderer.getContext ? renderer.getContext() : null);
+activeProfile = resolveQualityProfile(settings.quality, hw.tier);
+if (dom.hwSummary) dom.hwSummary.textContent = `Detected: ${hw.summary}`;
 const scene = new T.Scene();
 scene.background = new T.Color('#cfcac0');
-scene.fog = new T.Fog('#d9cbb6', 135, 340);
-const camera = new T.PerspectiveCamera(settings.fov, Math.max(1, innerWidth) / Math.max(1, innerHeight), 0.08, 760);
+scene.fog = new T.Fog('#d9cbb6', activeProfile.fogNear, activeProfile.fogFar);
+const camera = new T.PerspectiveCamera(settings.fov, Math.max(1, innerWidth) / Math.max(1, innerHeight), 0.08, activeProfile.camFar);
 camera.rotation.order = 'YXZ';
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, settings.quality === 'ultra' ? 2 : settings.quality === 'low' ? 1 : 1.5));
-renderer.shadowMap.enabled = !!settings.shadows;
+const scaler = new AdaptiveScaler(renderer, activeProfile);
+scaler.setProfile(activeProfile, !!settings.adaptiveRes);
+renderer.shadowMap.enabled = !!(settings.shadows && activeProfile.shadows);
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 if ('SRGBColorSpace' in T) renderer.outputColorSpace = T.SRGBColorSpace;
+if ('ACESFilmicToneMapping' in T && 'NoToneMapping' in T) {
+  renderer.toneMapping = activeProfile.toneMapping ? T.ACESFilmicToneMapping : T.NoToneMapping;
+  renderer.toneMappingExposure = activeProfile.exposure;
+}
 renderer.domElement.tabIndex = 0;
 dom.world.appendChild(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (dom.glLostBanner) dom.glLostBanner.hidden = false; });
+renderer.domElement.addEventListener('webglcontextrestored', () => { if (dom.glLostBanner) dom.glLostBanner.hidden = true; });
 
 const world = new World(T, scene, settings);
+world.applyQualityProfile(activeProfile, settings.shadows);
 const physics = new Physics(T, world);
 const dynamic = new T.Group();
 scene.add(dynamic);
+
+function applyGraphicsSettings() {
+  activeProfile = resolveQualityProfile(settings.quality, hw.tier);
+  scaler.setProfile(activeProfile, !!settings.adaptiveRes);
+  world.applyQualityProfile(activeProfile, settings.shadows);
+  camera.far = activeProfile.camFar;
+  camera.updateProjectionMatrix();
+  if ('ACESFilmicToneMapping' in T && 'NoToneMapping' in T) {
+    renderer.toneMapping = activeProfile.toneMapping ? T.ACESFilmicToneMapping : T.NoToneMapping;
+    renderer.toneMappingExposure = activeProfile.exposure;
+  }
+  renderer.shadowMap.enabled = !!(settings.shadows && activeProfile.shadows);
+}
+
+const gamepad = new GamepadController();
+const touchCtrl = new TouchController(dom.touchHud, {
+  onLook: (dx, dy) => {
+    if (state !== 'playing') return;
+    const scoped = aiming || aimToggle;
+    const mult = scoped ? (weapons[weaponIndex].kind === 'sniper' || player.hasScope ? settings.scopeMult : settings.adsMult) : 1;
+    yaw -= dx * 0.0042 * settings.sensitivity * mult;
+    pitch = clamp(pitch - dy * 0.0036 * settings.sensitivity * mult * (settings.invertY ? -1 : 1), -1.3, 1.05);
+  },
+  onFireStart: () => { if (state === 'playing') { sound.unlock(); firing = true; } },
+  onFireEnd: () => { firing = false; },
+  onAction: act => handleQuickAction(act)
+});
+touchCtrl.bind();
+function updateTouchVisibility() {
+  const show = state === 'playing' && dom.bigMapOverlay.hidden && dom.invOverlay.hidden &&
+    (settings.touchControls === 'on' || (settings.touchControls === 'auto' && hw.isTouch));
+  touchCtrl.setVisible(show);
+}
 
 // Insertion & cargo planes
 const aircraft = new T.Group(); scene.add(aircraft); aircraft.visible = false;
@@ -174,9 +228,12 @@ function addPing(x, z, color = '#ffac78') { if (pings.length > 16) pings.shift()
 // Multiplayer Client
 const net = new NetClient({
   onStatus(st, label) {
-    dom.netBadge.textContent = st === 'connected' ? `ONLINE · ${net.roomCode || 'LOBBY'}` : 'SOLO / LOCAL';
+    dom.netBadge.textContent = st === 'connected' ? `ONLINE · ${net.roomCode || 'LOBBY'}` : st === 'reconnecting' ? label : 'SOLO / LOCAL';
     dom.netBadge.classList.toggle('online', st === 'connected');
-    if (st === 'disconnected') {
+    if (st === 'reconnecting') {
+      dom.mpStatus.textContent = label + ' — keeping your session alive…';
+      toast(label, 2.5);
+    } else if (st === 'disconnected') {
       multiplayer = false;
       dom.mpRoomBox.hidden = true; dom.mpLeaveBtn.hidden = true; dom.mpCopyBtn.hidden = true;
       dom.mpConnectBtn.hidden = false;
@@ -185,6 +242,7 @@ const net = new NetClient({
   },
   onMessage(msg) { handleNetMessage(msg); }
 });
+net.autoReconnect = settings.autoReconnect !== false;
 
 function handleNetMessage(msg) {
   switch (msg.type) {
@@ -346,14 +404,14 @@ function spawnTracer(a, b, color, life = 0.09) {
   dynamic.add(m); effects.push({ mesh: m, life, total: life, line: true, ownMat: true });
 }
 function spawnSparks(pt, color, n = 4) {
-  if (!settings.particles || effects.length > 180) return;
+  if (!settings.particles || effects.length > activeProfile.maxEffects) return;
   for (let i = 0; i < n; i++) {
     const m = world.mesh(world.geos.box, color, pt.x, pt.y, pt.z, 0.09, 0.09, 0.09, dynamic, false, false);
     effects.push({ mesh: m, life: 0.3, total: 0.3, v: new T.Vector3(between(-2.4, 2.4), between(1, 3.6), between(-2.4, 2.4)) });
   }
 }
 function spawnDust(pt, color = '#cbbda0', scale = 0.42, rise = 0.85, life = 0.8) {
-  if (!settings.particles || effects.length > 180) return;
+  if (!settings.particles || effects.length > activeProfile.maxEffects) return;
   const m = new T.Mesh(world.geos.sphere, new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }));
   m.position.copy(pt); m.scale.setScalar(scale); dynamic.add(m);
   effects.push({ mesh: m, life, total: life, dust: true, ownMat: true, startScale: scale, rise });
@@ -474,15 +532,15 @@ function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true,
     bots.push(b);
   }
 
-  // Loot inside every house + airfield + docks + scattered
-  const lootPool = ['ammo','ammo','bandage','medkit','drink','painkiller','vest2','helmet2','frag','smoke','vest3','helmet3'];
+  // Loot inside every house + airfield + docks + scattered (including Backpacks & Attachments!)
+  const lootPool = ['ammo','ammo','bandage','medkit','drink','painkiller','vest2','helmet2','bag2','comp','extmag','scope4','frag','smoke','vest3','helmet3','bag3'];
   let lid = 0;
   for (let i = 0; i < world.houses.length; i++) {
     const h = world.houses[i];
     loot.push(createLootItem(T, world, dynamic, lid++, new T.Vector3(h.x - 1.2, 0.05, h.z + 1.0), lootPool[Math.floor(rand() * lootPool.length)], rand() * 6));
     loot.push(createLootItem(T, world, dynamic, lid++, new T.Vector3(h.x + 1.3, 0.05, h.z - 1.2), lootPool[Math.floor(rand() * (lootPool.length - 1))], rand() * 6));
   }
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 52; i++) {
     loot.push(createLootItem(T, world, dynamic, lid++, freeSpot(14, 180), lootPool[i % lootPool.length], rand() * 6));
   }
 
@@ -497,6 +555,7 @@ function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true,
   dom.menu.hidden = true; dom.hud.hidden = false; dom.pauseBtn.hidden = false;
   dom.bigMapOverlay.hidden = true; dom.invOverlay.hidden = true; dom.chatInput.hidden = true;
   applyWeaponVisual(player.model, weaponIndex);
+  updateTouchVisibility();
   sound.unlock(); sound.applyMix(true);
   renderer.domElement.focus();
   updateCamera(true, FIXED_DT); updateHUD();
@@ -635,7 +694,8 @@ function playerShoot() {
 
   const scoped = aiming || aimToggle;
   const stanceMult = player.stance === 'prone' ? 0.45 : player.stance === 'crouch' ? 0.68 : 1;
-  const spread = w.spread * (scoped ? (w.kind === 'sniper' ? 0.01 : 0.38) : 1) * stanceMult;
+  const compMult = player.hasComp ? 0.68 : 1;
+  const spread = w.spread * (scoped ? (w.kind === 'sniper' ? 0.01 : player.hasScope ? 0.22 : 0.38) : 1) * stanceMult * compMult;
   world.flashAt(ox + baseX * 0.7, oy, oz + baseZ * 0.7, w.kind === 'sniper' ? 9 : 5, 0.06);
 
   const pellets = w.pellets || 1;
@@ -672,8 +732,9 @@ function playerShoot() {
       applyDamage(target, info.dmg, player, false, w.short + (info.hs ? '★' : ''), info.hs);
     }
   }
-  kickPitch = Math.min(0.09, kickPitch + w.recoil * 0.85);
-  pitch = Math.min(1.05, pitch + w.recoil * stanceMult);
+  const recoilMult = stanceMult * (player.hasComp ? 0.68 : 1);
+  kickPitch = Math.min(0.09, kickPitch + w.recoil * 0.85 * (player.hasComp ? 0.68 : 1));
+  pitch = Math.min(1.05, pitch + w.recoil * recoilMult);
   screenShake = Math.max(screenShake, w.kind === 'sniper' ? 0.16 : w.kind === 'shotgun' ? 0.14 : 0.03);
 }
 
@@ -808,8 +869,8 @@ function updateCamera(immediate, dt) {
 
   const aboard = player.airState === 'plane', airborne = player.airState !== 'ground';
   const aimingNow = !airborne && weapons[weaponIndex].kind !== 'grenade' && weapons[weaponIndex].kind !== 'smoke' && (aiming || aimToggle);
-  const scoped = aimingNow && weapons[weaponIndex].kind === 'sniper';
-  const targetFov = aboard ? 78 : airborne ? 76 : scoped ? 19 : aimingNow ? 48 : settings.fov + (player.speed > 6.8 ? 5 : 0);
+  const scoped = aimingNow && (weapons[weaponIndex].kind === 'sniper' || (player.hasScope && weapons[weaponIndex].kind === 'rifle'));
+  const targetFov = aboard ? 78 : airborne ? 76 : scoped ? (weapons[weaponIndex].kind === 'sniper' ? 19 : 28) : aimingNow ? 48 : settings.fov + (player.speed > 6.8 ? 5 : 0);
   camera.fov = lerp(camera.fov, targetFov, immediate ? 1 : 1 - Math.exp(-dt * 12));
   camera.updateProjectionMatrix();
 
@@ -898,6 +959,70 @@ function descendEntity(e, dt, ix, iz) {
   animateEntity(e, dt);
 }
 
+function pickupLootItem(l) {
+  if (!l || !l.active || !player || !player.alive) return false;
+  const meta = LOOT_META[l.type];
+  if (meta && meta.w > 0 && computeCarryWeight(player, weapons) + meta.w > backpackCap(player.bagLv)) {
+    toast('Backpack full! Find a Lv.2/3 bag or use supplies.', 1.8);
+    return false;
+  }
+  let took = false;
+  if (l.type === 'ammo') { for (let i = 0; i < 5; i++) weapons[i].reserve = Math.min(weapons[i].startReserve * 2, weapons[i].reserve + weapons[i].pickup); took = true; toast('+Ammo for all guns', 1.3); }
+  else if (l.type === 'medkit' && player.medkits < 8) { player.medkits++; took = true; toast('+1 First Aid Kit [H]', 1.3); }
+  else if (l.type === 'bandage' && player.bandages < 15) { player.bandages++; took = true; toast('+1 Bandage [B]', 1.3); }
+  else if (l.type === 'drink' && player.drinks < 8) { player.drinks++; took = true; toast('+1 Energy Drink [J]', 1.3); }
+  else if (l.type === 'painkiller' && player.painkillers < 6) { player.painkillers++; took = true; toast('+1 Painkiller [K]', 1.3); }
+  else if (l.type === 'frag' && weapons[5].ammo < 8) { weapons[5].ammo++; took = true; toast('+1 Frag Grenade [G]', 1.3); }
+  else if (l.type === 'smoke' && weapons[6].ammo < 6) { weapons[6].ammo++; took = true; toast('+1 Smoke Grenade [T]', 1.3); }
+  else if (l.type === 'vest2' && (player.vestLv < 2 || player.shield < 70)) { player.vestLv = Math.max(player.vestLv, 2); player.shield = Math.max(player.shield, 75); applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.2 Armor Vest', 1.5); }
+  else if (l.type === 'vest3' && (player.vestLv < 3 || player.shield < 100)) { player.vestLv = 3; player.shield = 100; applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.3 Heavy Vest!', 1.8); }
+  else if (l.type === 'helmet2' && player.helmetLv < 2) { player.helmetLv = 2; applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.2 Helmet', 1.5); }
+  else if (l.type === 'helmet3' && player.helmetLv < 3) { player.helmetLv = 3; applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.3 Helmet!', 1.8); }
+  else if (l.type === 'bag2' && player.bagLv < 2) { player.bagLv = 2; took = true; toast('Equipped Lv.2 Backpack (200 cap)', 1.6); }
+  else if (l.type === 'bag3' && player.bagLv < 3) { player.bagLv = 3; took = true; toast('Equipped Lv.3 Backpack (280 cap)!', 1.8); }
+  else if (l.type === 'comp' && !player.hasComp) { player.hasComp = true; took = true; toast('Attached Compensator (−32% recoil)', 1.8); }
+  else if (l.type === 'extmag' && !player.hasExtMag) {
+    player.hasExtMag = true;
+    for (let i = 0; i < 5; i++) {
+      weapons[i].size = effectiveMagSize(WEAPON_DEFS[i], true);
+      const add = Math.min(weapons[i].size - weapons[i].ammo, weapons[i].reserve);
+      if (add > 0) { weapons[i].ammo += add; weapons[i].reserve -= add; }
+    }
+    took = true; toast('Attached Extended Mag (+35% mag)!', 1.8);
+  }
+  else if (l.type === 'scope4' && !player.hasScope) { player.hasScope = true; took = true; toast('Equipped 4× Tactical Scope on rifles!', 1.8); }
+  if (took) {
+    l.active = false; l.root.visible = l.halo.visible = false;
+    sound.event('pickup');
+    if (multiplayer) net.sendLootTake(l.id);
+    hud.lastNearKey = '';
+  }
+  return took;
+}
+
+function handleQuickAction(act) {
+  if (act === 'pause') { if (state === 'playing') pauseGame(); else if (state === 'paused') resumeGame(); return; }
+  if (state !== 'playing') return;
+  if (act === 'map') { dom.bigMapOverlay.hidden = !dom.bigMapOverlay.hidden; if (!dom.bigMapOverlay.hidden) { releaseLock(); hud.resetMapView(); } else tryLock(); updateTouchVisibility(); }
+  else if (act === 'inv') { dom.invOverlay.hidden = !dom.invOverlay.hidden; if (!dom.invOverlay.hidden) releaseLock(); else tryLock(); updateTouchVisibility(); }
+  else if (act === 'cam') { fppMode = !fppMode; toast(`Camera: ${fppMode ? 'First Person (FPP)' : 'Third Person (TPP)'}`, 1.2); }
+  else if (act === 'ads') { aimToggle = !aimToggle; }
+  else if (act === 'reload') startReload();
+  else if (act === 'heal') startItem(player.medkits > 0 ? 'med' : player.bandages > 0 ? 'band' : player.drinks > 0 ? 'drink' : 'pain');
+  else if (act === 'frag') throwThrowable('frag');
+  else if (act === 'smoke') throwThrowable('smoke');
+  else if (act === 'use') { if (drivenVehicle) { sound.event('horn', drivenVehicle.pos, player.pos, yaw); if (Math.abs(drivenVehicle.speed) < 2) useVehicle(); } else useVehicle(); }
+  else if (act === 'crouch' && !drivenVehicle) { crouchToggled = false; player.stance = player.stance === 'crouch' ? 'stand' : 'crouch'; }
+  else if (act === 'prone' && !drivenVehicle) { player.stance = player.stance === 'prone' ? 'stand' : 'prone'; crouchToggled = player.stance === 'prone'; }
+  else if (act === 'leanL') { leanDir = leanDir === -1 ? 0 : -1; }
+  else if (act === 'leanR') { leanDir = leanDir === 1 ? 0 : 1; }
+  else if (act === 'nextW') switchWeapon((weaponIndex + 1) % weapons.length);
+  else if (act === 'jump') {
+    if (insertion) dom.dropBtn.click();
+    else if (!drivenVehicle && player.grounded) { player.stance = 'stand'; crouchToggled = false; player.vy = 7.8; player.grounded = false; sound.event('jump'); }
+  }
+}
+
 function simulation(dt) {
   aiTime += dt;
   world.updateAtmosphere(dt, aiTime, player.pos, settings.clouds, settings.particles);
@@ -910,12 +1035,21 @@ function simulation(dt) {
     if (flightTime > 38) aircraft.visible = false;
   }
 
-  // Movement input
-  let rx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-  let fz = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+  // Movement input (Keyboard + Touch thumbstick + Gamepad!)
+  const gpActive = gamepad.poll(dt, settings.gamepadEnabled !== false, handleQuickAction);
+  if (gpActive && (gamepad.lookX || gamepad.lookY)) {
+    const scoped = aiming || aimToggle;
+    const mult = scoped ? (weapons[weaponIndex].kind === 'sniper' || player.hasScope ? settings.scopeMult : settings.adsMult) : 1;
+    yaw -= gamepad.lookX * 0.012 * settings.sensitivity * mult;
+    pitch = clamp(pitch - gamepad.lookY * 0.010 * settings.sensitivity * mult * (settings.invertY ? -1 : 1), -1.3, 1.05);
+  }
+  let rx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + touchCtrl.moveX + gamepad.moveX;
+  let fz = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) + touchCtrl.moveY + gamepad.moveY;
   const mag = Math.hypot(rx, fz), norm = Math.max(1, mag); rx /= norm; fz /= norm;
   const mx = Math.cos(yaw) * rx - Math.sin(yaw) * fz;
   const mz = -Math.sin(yaw) * rx - Math.cos(yaw) * fz;
+  const isFiring = firing || touchCtrl.firing || gamepad.firing;
+  const isAiming = aiming || aimToggle || gamepad.aiming;
 
   if (!multiplayer) { elapsed += dt; zone = computeLocalZone(); applyZoneVisuals(); }
 
@@ -958,11 +1092,13 @@ function simulation(dt) {
       if (multiplayer && netStateTimer <= 0) net.sendVehicle('sync', v);
     } else if (player.alive) {
       if (settings.crouchMode === 'hold') player.stance = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyC') ? 'crouch' : crouchToggled ? 'prone' : 'stand';
-      leanDir = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
+      const kLean = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
+      if (kLean !== 0 || gamepad.lean !== 0) leanDir = kLean || gamepad.lean;
+      else if (!touchCtrl.enabled) leanDir = 0;
       player.lean = leanDir;
-      const sprint = player.stance === 'stand' && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && player.stamina > 3 && mag > 0.1 && !firing && !aiming && useRemaining <= 0;
+      const sprint = player.stance === 'stand' && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchCtrl.sprint || gamepad.sprint) && player.stamina > 3 && mag > 0.1 && !isFiring && !isAiming && useRemaining <= 0;
       const boostSpd = player.boost > 60 ? 1.09 : 1;
-      const spd = (useRemaining > 0 ? 1.9 : player.stance === 'prone' ? 2.1 : player.stance === 'crouch' ? 3.5 : sprint ? 8.8 : (aiming || aimToggle) ? 3.2 : 5.7) * boostSpd;
+      const spd = (useRemaining > 0 ? 1.9 : player.stance === 'prone' ? 2.1 : player.stance === 'crouch' ? 3.5 : sprint ? 8.8 : isAiming ? 3.2 : 5.7) * boostSpd;
       player.stamina = clamp(player.stamina + (sprint ? -22 : 19) * dt, 0, 100);
       const wg = player.grounded;
       moveEntity(player, mx * spd, mz * spd, dt); bodyPhysics(player, dt);
@@ -993,27 +1129,15 @@ function simulation(dt) {
         useKind = null; useRemaining = 0;
       }
     }
-    if (firing) playerShoot();
+    if (isFiring) playerShoot();
 
     // Auto-pickup loot
-    if (settings.autoPickup && player.alive && !drivenVehicle) {
+    if (player.alive && !drivenVehicle) {
       for (const l of loot) {
         if (!l.active) continue;
         l.root.rotation.y += dt * 1.1; l.root.position.y = l.pos.y + 0.58 + Math.sin(aiTime * 2.2 + l.phase) * 0.1;
-        if (dist2D(player.pos.x, player.pos.z, l.pos.x, l.pos.z) > 1.7) continue;
-        let took = false;
-        if (l.type === 'ammo') { for (let i = 0; i < 5; i++) weapons[i].reserve = Math.min(weapons[i].startReserve * 2, weapons[i].reserve + weapons[i].pickup); took = true; toast('+Ammo for all guns', 1.3); }
-        else if (l.type === 'medkit' && player.medkits < 5) { player.medkits++; took = true; toast('+1 First Aid Kit [H]', 1.3); }
-        else if (l.type === 'bandage' && player.bandages < 10) { player.bandages++; took = true; toast('+1 Bandage [B]', 1.3); }
-        else if (l.type === 'drink' && player.drinks < 6) { player.drinks++; took = true; toast('+1 Energy Drink [J]', 1.3); }
-        else if (l.type === 'painkiller' && player.painkillers < 4) { player.painkillers++; took = true; toast('+1 Painkiller [K]', 1.3); }
-        else if (l.type === 'frag' && weapons[5].ammo < 6) { weapons[5].ammo++; took = true; toast('+1 Frag Grenade [G]', 1.3); }
-        else if (l.type === 'smoke' && weapons[6].ammo < 5) { weapons[6].ammo++; took = true; toast('+1 Smoke Grenade [T]', 1.3); }
-        else if (l.type === 'vest2' && (player.vestLv < 2 || player.shield < 70)) { player.vestLv = Math.max(player.vestLv, 2); player.shield = Math.max(player.shield, 75); applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.2 Armor Vest', 1.5); }
-        else if (l.type === 'vest3' && (player.vestLv < 3 || player.shield < 100)) { player.vestLv = 3; player.shield = 100; applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.3 Heavy Vest!', 1.8); }
-        else if (l.type === 'helmet2' && player.helmetLv < 2) { player.helmetLv = 2; applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.2 Helmet', 1.5); }
-        else if (l.type === 'helmet3' && player.helmetLv < 3) { player.helmetLv = 3; applyGearVisual(world, player.model, player.vestLv, player.helmetLv); took = true; toast('Equipped Lv.3 Helmet!', 1.8); }
-        if (took) { l.active = false; l.root.visible = l.halo.visible = false; sound.event('pickup'); if (multiplayer) net.sendLootTake(l.id); }
+        if (!settings.autoPickup || dist2D(player.pos.x, player.pos.z, l.pos.x, l.pos.z) > 1.7) continue;
+        pickupLootItem(l);
       }
     }
 
@@ -1241,10 +1365,17 @@ function updateHUD() {
   hud.setText(dom.phaseTxt, zone.phase); hud.setText(dom.clock, formatTime(elapsed));
   const heading = ((Math.round(-yaw * 180 / Math.PI) % 360) + 360) % 360;
   const dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(heading / 45) % 8];
-  hud.setText(dom.compassHeading, `${dir} · ${String(heading).padStart(3, '0')}°`);
+  const sector = gridSector(player.pos.x, player.pos.z);
+  hud.setText(dom.compassHeading, `${dir} · ${String(heading).padStart(3, '0')}° · ${sector}`);
   hud.setText(dom.poiLabel, insertion ? 'AIRBORNE' : world.poiAt(player.pos));
+  const lastPing = teamPings.length ? teamPings[teamPings.length - 1] : null;
   const nextD = Math.max(0, Math.ceil(Math.hypot(player.pos.x - zone.nextX, player.pos.z - zone.nextZ) - zone.nextRadius));
-  hud.setText(dom.zoneDist, `NEXT ${nextD}m`);
+  if (lastPing && aiTime - lastPing.t < 20) {
+    const pd = Math.round(dist2D(player.pos.x, player.pos.z, lastPing.x, lastPing.z));
+    hud.setText(dom.zoneDist, `PING ${pd}m`);
+  } else {
+    hud.setText(dom.zoneDist, `NEXT ${nextD}m`);
+  }
   const out = Math.hypot(player.pos.x - zone.x, player.pos.z - zone.z) > zone.radius;
   hud.setText(dom.zoneNotice, insertion ? 'ZONE OPENS ON LANDING' : out ? 'OUTSIDE BLUE ZONE — MOVE IN!' : (zone.shrinking ? `ZONE ${zone.phase} SHRINKING · ` : `ZONE ${zone.phase} IN `) + formatTime(zone.remain));
   hud.setClass(dom.zoneNotice, 'outside', !insertion && out);
@@ -1316,7 +1447,7 @@ function updateHUD() {
   }
 
   hud.updateKillfeed(feed, aiTime, settings.showKillfeed);
-  hud.updateInventory(player, weapons);
+  hud.updateInventory(player, weapons, loot);
   const mapState = { zone, redZone, player, yaw, bots, remotePlayers, vehicles, airdrops, pings, teamPings, grenades, aircraft, cargoPlane, aiTime };
   const effMapSize = window.innerWidth <= 860 ? Math.min(104, settings.minimapSize) : settings.minimapSize;
   hud.drawMinimap(world, mapState, effMapSize);
@@ -1327,6 +1458,7 @@ function updateHUD() {
 function finishMatch(won) {
   if (state !== 'playing') return;
   state = 'ended'; releaseLock(); sound.applyMix(false);
+  touchCtrl.setVisible(false);
   dom.menu.hidden = false; dom.hud.hidden = true; dom.pauseBtn.hidden = true;
   dom.bigMapOverlay.hidden = true; dom.invOverlay.hidden = true;
   let aliveOthers = 0; for (const b of bots) if (b.alive) aliveOthers++;
@@ -1345,7 +1477,7 @@ function finishMatch(won) {
   saveCareer(career); refreshCareerUI();
 }
 function pauseGame() {
-  if (state !== 'playing') return; state = 'paused'; releaseLock(); sound.applyMix(false);
+  if (state !== 'playing') return; state = 'paused'; releaseLock(); sound.applyMix(false); touchCtrl.setVisible(false);
   dom.menu.hidden = false; dom.hud.hidden = true; dom.pauseBtn.hidden = true;
   dom.menuEyebrow.textContent = 'TIMEOUT / PAUSED'; dom.menuTitle.textContent = 'TAKE A\nBREATHER.';
   dom.deployBtn.textContent = 'RESUME MATCH'; dom.restartBtn.hidden = false;
@@ -1353,6 +1485,7 @@ function pauseGame() {
 function resumeGame() {
   if (state !== 'paused') return; state = 'playing';
   dom.menu.hidden = true; dom.hud.hidden = false; dom.pauseBtn.hidden = false;
+  updateTouchVisibility();
   sound.applyMix(true); renderer.domElement.focus(); tryLock();
 }
 function tryLock(force = false) {
@@ -1401,17 +1534,23 @@ function bindSettingsUI() {
   bind('sSens', 'sensitivity', false, true); bind('sAds', 'adsMult', false, true); bind('sScope', 'scopeMult', false, true);
   bind('sFov', 'fov', false, true); bind('sCam', 'defaultCam', false, false, v => { fppMode = v === 'fpp'; });
   bind('sCrouch', 'crouchMode'); bind('sInvertY', 'invertY', true); bind('sAutoLoot', 'autoPickup', true);
-  bind('sQuality', 'quality', false, false, v => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, v === 'ultra' ? 2 : v === 'low' ? 1 : 1.5)); });
-  bind('sShadows', 'shadows', true, false, v => { renderer.shadowMap.enabled = v; world.sun.castShadow = v; });
+  bind('sTouch', 'touchControls', false, false, () => updateTouchVisibility());
+  bind('sGamepad', 'gamepadEnabled', true);
+  bind('sReconnect', 'autoReconnect', true, false, v => { net.autoReconnect = v; });
+  bind('sQuality', 'quality', false, false, () => applyGraphicsSettings());
+  bind('sAdaptive', 'adaptiveRes', true, false, () => applyGraphicsSettings());
+  bind('sShadows', 'shadows', true, false, () => applyGraphicsSettings());
   bind('sClouds', 'clouds', true); bind('sParticles', 'particles', true);
   bind('sFps', 'showFps', true, false, v => { dom.fpsBadge.hidden = !v; });
+  bind('sPerf', 'showPerf', true, false, v => { if (dom.perfBadge) dom.perfBadge.hidden = !v; });
   bind('sCrossStyle', 'crosshairStyle'); bind('sCrossColor', 'crosshairColor');
   bind('sDmgNums', 'showDamageNumbers', true); bind('sFeed', 'showKillfeed', true);
   bind('sMapSize', 'minimapSize', false, true, () => hud.invalidateMapBase());
   bind('sRedZone', 'redZone', true);
   dom.fpsBadge.hidden = !settings.showFps;
+  if (dom.perfBadge) dom.perfBadge.hidden = !settings.showPerf;
   $('resetSettingsBtn').addEventListener('click', () => {
-    Object.assign(settings, resetSettings()); bindSettingsUI(); world.applyTimeOfDay(settings.timeOfDay); sound.applyMix(state === 'playing');
+    Object.assign(settings, resetSettings()); bindSettingsUI(); applyGraphicsSettings(); world.applyTimeOfDay(settings.timeOfDay); sound.applyMix(state === 'playing'); updateTouchVisibility();
     toast('Settings reset to defaults', 2);
   });
 }
@@ -1488,21 +1627,47 @@ dom.fullBtn.addEventListener('click', () => {
 dom.dropBtn.addEventListener('click', () => { if (player.airState === 'plane' && flightTime >= 0.6) { player.airState = 'fall'; player.model.root.visible = true; sound.event('jump'); } else if (player.airState === 'fall') { player.airState = 'chute'; player.chute.visible = true; sound.event('chute'); } });
 dom.vehicleBtn.addEventListener('click', useVehicle);
 dom.weaponSlots.addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchWeapon(Number(b.dataset.w)); });
-dom.invBody.addEventListener('click', e => { const b = e.target.closest('.inv-use'); if (b) { startItem(b.dataset.use); dom.invOverlay.hidden = true; tryLock(); } });
-dom.closeMapBtn.addEventListener('click', () => { dom.bigMapOverlay.hidden = true; tryLock(); });
-dom.closeInvBtn.addEventListener('click', () => { dom.invOverlay.hidden = true; tryLock(); });
-
-// Click on Full Tactical Map to drop waypoint ping synced with friends!
-dom.bigMapCanvas.addEventListener('click', e => {
-  const rect = dom.bigMapCanvas.getBoundingClientRect();
-  const s = (rect.width * 0.44) / WORLD_RADIUS;
-  const wx = (e.clientX - rect.left - rect.width / 2) / s;
-  const wz = (e.clientY - rect.top - rect.height / 2) / s;
-  teamPings.push({ x: wx, z: wz, t: aiTime, name: 'YOU' });
-  sound.event('ping');
-  if (multiplayer) net.sendPing(wx, wz);
-  toast('Waypoint marked on map', 1.6);
+dom.invBody.addEventListener('click', e => { const b = e.target.closest('.inv-use'); if (b) { startItem(b.dataset.use); dom.invOverlay.hidden = true; updateTouchVisibility(); tryLock(); } });
+if (dom.invNearby) dom.invNearby.addEventListener('click', e => {
+  const b = e.target.closest('.inv-pick');
+  if (!b) return;
+  const id = Number(b.dataset.pick);
+  const it = loot.find(l => l.id === id && l.active);
+  if (it) { pickupLootItem(it); hud.updateInventory(player, weapons, loot); }
 });
+dom.closeMapBtn.addEventListener('click', () => { dom.bigMapOverlay.hidden = true; updateTouchVisibility(); tryLock(); });
+dom.closeInvBtn.addEventListener('click', () => { dom.invOverlay.hidden = true; updateTouchVisibility(); tryLock(); });
+if (dom.mapZoomInBtn) dom.mapZoomInBtn.addEventListener('click', () => hud.zoomMap(0.6));
+if (dom.mapZoomOutBtn) dom.mapZoomOutBtn.addEventListener('click', () => hud.zoomMap(-0.6));
+if (dom.mapResetBtn) dom.mapResetBtn.addEventListener('click', () => hud.resetMapView());
+
+// Interactive Full Tactical Map: drag to pan, wheel to zoom, tap/click to ping waypoint synced with friends!
+let mapDrag = null;
+dom.bigMapCanvas.addEventListener('pointerdown', e => {
+  mapDrag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+});
+dom.bigMapCanvas.addEventListener('pointermove', e => {
+  if (!mapDrag) return;
+  const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
+  mapDrag.x = e.clientX; mapDrag.y = e.clientY;
+  if (Math.hypot(e.clientX - mapDrag.sx, e.clientY - mapDrag.sy) > 6) mapDrag.moved = true;
+  if (mapDrag.moved && hud.mapView.zoom > 1) hud.panMap(dx, dy, dom.bigMapCanvas.getBoundingClientRect().width || 360);
+});
+dom.bigMapCanvas.addEventListener('pointerup', e => {
+  const wasMoved = mapDrag && mapDrag.moved;
+  mapDrag = null;
+  if (wasMoved) return;
+  const rect = dom.bigMapCanvas.getBoundingClientRect();
+  const pt = hud.screenToWorldMap(e.clientX - rect.left, e.clientY - rect.top, rect.width);
+  teamPings.push({ x: pt.x, z: pt.z, t: aiTime, name: 'YOU' });
+  sound.event('ping');
+  if (multiplayer) net.sendPing(pt.x, pt.z);
+  toast(`Waypoint marked (${gridSector(pt.x, pt.z)})`, 1.6);
+});
+dom.bigMapCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  hud.zoomMap(e.deltaY < 0 ? 0.35 : -0.35);
+}, { passive: false });
 
 // Keyboard & Mouse
 window.addEventListener('keydown', e => {
@@ -1529,8 +1694,8 @@ window.addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'Enter') { dom.chatInput.hidden = false; releaseLock(); dom.chatInput.focus(); return; }
-  if (e.code === 'KeyM') { dom.bigMapOverlay.hidden = !dom.bigMapOverlay.hidden; if (!dom.bigMapOverlay.hidden) releaseLock(); else tryLock(); return; }
-  if (e.code === 'Tab') { dom.invOverlay.hidden = !dom.invOverlay.hidden; if (!dom.invOverlay.hidden) releaseLock(); else tryLock(); return; }
+  if (e.code === 'KeyM') { dom.bigMapOverlay.hidden = !dom.bigMapOverlay.hidden; if (!dom.bigMapOverlay.hidden) { releaseLock(); hud.resetMapView(); } else tryLock(); updateTouchVisibility(); return; }
+  if (e.code === 'Tab') { dom.invOverlay.hidden = !dom.invOverlay.hidden; if (!dom.invOverlay.hidden) releaseLock(); else tryLock(); updateTouchVisibility(); return; }
   if (e.code === 'KeyV') { fppMode = !fppMode; toast(`Camera: ${fppMode ? 'First Person (FPP)' : 'Third Person (TPP)'}`, 1.2); }
   else if (e.code === 'KeyR') startReload();
   else if (e.code === 'KeyH') startItem('med');
@@ -1585,6 +1750,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 0.12); last = now;
   fpsFrames++; fpsTimer += dt;
+  if (scaler.sample(dt, state === 'playing') && settings.showPerf && dom.perfBadge) {
+    const info = renderer.info && renderer.info.render ? renderer.info.render : { calls: 0, triangles: 0 };
+    dom.perfBadge.textContent = `${scaler.lastFps} FPS · ${scaler.lastMs.toFixed(1)}ms · ${info.calls || 0} calls · ${Math.round((info.triangles || 0) / 1000)}k tris · ${activeProfile.key.toUpperCase()} ${scaler.getScalePct()}%`;
+  }
   if (fpsTimer >= 0.5) { if (settings.showFps) dom.fpsBadge.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`; fpsFrames = 0; fpsTimer = 0; }
 
   if (state === 'playing') {

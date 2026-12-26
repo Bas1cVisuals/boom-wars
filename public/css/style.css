@@ -25,9 +25,49 @@ input[type="range"]{accent-color:var(--accent)}
 .digits{font-variant-numeric:tabular-nums}
 code{background:#22352d;padding:1px 4px;font:10px "Courier New",monospace;color:var(--teal)}
 
-#gameShell{position:fixed;inset:0;overflow:hidden}
+#gameShell{position:fixed;inset:0;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #world{position:absolute;inset:0;touch-action:none}
 #world canvas{display:block;width:100%;height:100%;outline:none;cursor:crosshair}
+
+.hw-badge{font:10px/1.4 "Courier New",monospace;color:var(--teal);background:#162721;border-left:2px solid var(--teal);padding:6px 8px;margin-bottom:8px;word-break:break-word}
+.perf-badge{position:fixed;left:18px;top:62px;z-index:9;background:rgba(12,20,17,.86);border:1px solid var(--line);padding:4px 8px;font:9.5px "Courier New",monospace;color:var(--teal);pointer-events:none}
+.map-tools{display:flex;align-items:center;gap:6px}
+.map-tools span{font:10px "Courier New",monospace;color:var(--paper);min-width:34px;text-align:center}
+.inv-cap{margin-bottom:10px;padding:7px 10px;background:#16251f;border:1px solid var(--line)}
+.inv-cap-row{display:flex;justify-content:space-between;font:10px "Courier New",monospace;color:var(--muted);margin-bottom:4px}
+.inv-cap-row strong{color:var(--teal)}
+.inv-cap .bar{margin:0}
+.inv-subhead{margin:10px 0 6px;font:9.5px "Courier New",monospace;letter-spacing:1.2px;color:var(--teal)}
+.inv-weapons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.inv-wcard{display:flex;justify-content:space-between;padding:6px 9px;background:#16251f;border:1px solid var(--line);font:10px "Courier New",monospace}
+.inv-wcard strong{color:var(--accent)}
+.inv-nearby{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
+.inv-pick{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#192c24;border:1px solid var(--accent);font:10px "Courier New",monospace}
+.inv-pick strong{color:var(--accent)}
+.inv-empty{font:10px "Courier New",monospace;color:var(--muted);padding:6px 2px}
+.gl-card{text-align:center;max-width:340px}
+.gl-card h3{margin:0 0 8px;color:var(--accent)}
+.gl-card p{font-size:12px;color:var(--muted);margin:0 0 12px}
+
+/* Touch Controls Overlay */
+#touchHud{position:absolute;z-index:6;inset:56px 0 0;pointer-events:none;user-select:none;-webkit-user-select:none}
+#touchLook{position:absolute;top:0;right:0;width:52%;height:68%;pointer-events:auto;touch-action:none}
+#touchJoy{position:absolute;left:22px;bottom:152px;width:116px;height:116px;border-radius:50%;border:2px solid rgba(241,239,229,.35);background:rgba(16,27,23,.38);pointer-events:auto;touch-action:none;display:grid;place-items:center}
+#touchKnob{width:46px;height:46px;border-radius:50%;background:rgba(255,172,120,.65);border:2px solid #f1efe5;transition:none}
+.touch-top-row{position:absolute;left:14px;top:118px;display:flex;gap:5px;pointer-events:auto}
+.touch-top-row button{padding:7px 9px;font:900 10px "Courier New",monospace;background:rgba(16,27,23,.65);border:1px solid rgba(241,239,229,.35);border-radius:4px}
+.touch-actions{position:absolute;right:14px;bottom:152px;width:172px;height:172px;pointer-events:none}
+.touch-actions button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;font:900 10px "Courier New",monospace;background:rgba(16,27,23,.62);border:1.5px solid rgba(241,239,229,.45);color:var(--paper);padding:0;display:grid;place-items:center}
+.t-fire{width:64px;height:64px;right:2px;bottom:34px;background:rgba(255,100,60,.6)!important;border-color:#ffac78!important}
+.t-ads{width:46px;height:46px;right:74px;bottom:56px}
+.t-jump{width:44px;height:44px;right:6px;bottom:108px}
+.t-crouch{width:42px;height:42px;right:60px;bottom:4px}
+.t-prone{width:40px;height:40px;right:108px;bottom:4px}
+.t-reload{width:42px;height:42px;right:118px;bottom:58px}
+.t-use{width:40px;height:40px;right:60px;bottom:112px;border-color:var(--teal)!important;color:var(--teal)!important}
+.t-heal{width:40px;height:40px;right:112px;bottom:110px;border-color:var(--heal)!important;color:var(--heal)!important}
+.t-frag{width:38px;height:38px;right:16px;bottom:0px}
+.t-smoke{width:36px;height:36px;right:160px;bottom:18px}
 
 /* Header */
 #top{position:absolute;z-index:8;top:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--ink-soft);border-bottom:1px solid var(--line);backdrop-filter:blur(5px)}
@@ -198,7 +238,7 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 .overlay-card{background:var(--ink);border:1px solid var(--line);border-top:2px solid var(--accent);padding:14px;max-width:96vw;max-height:92vh;overflow:auto}
 .ov-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px;font:11px "Courier New",monospace;color:var(--teal);letter-spacing:1px}
 .ov-head button{font:9.5px "Courier New",monospace;padding:5px 9px}
-#bigMapCanvas{display:block;cursor:crosshair;border:1px solid var(--line)}
+#bigMapCanvas{display:block;cursor:crosshair;border:1px solid var(--line);touch-action:none}
 .inv-card{width:min(460px,94vw)}
 .inv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .inv-slot,.inv-use{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#1a2b24;border:1px solid var(--line);font:10.5px "Courier New",monospace;text-align:left}
@@ -256,4 +296,10 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
   .chat-log{left:8px;bottom:146px;width:200px}
   .chat-input{left:8px;bottom:146px;width:200px}
   #hurt,#healFlash,.overlay{inset:48px 0 0}
+  #touchHud{inset:48px 0 0}
+  #touchJoy{left:12px;bottom:148px;width:104px;height:104px}
+  .touch-top-row{left:8px;top:128px}
+  .touch-actions{right:8px;bottom:148px;transform:scale(.92);transform-origin:right bottom}
+  .perf-badge{left:8px;top:98px;font-size:8px}
+  .inv-weapons{grid-template-columns:1fr}
 }

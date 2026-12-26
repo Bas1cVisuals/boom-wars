@@ -22,10 +22,27 @@ export class NetClient {
     this.rttTimer = null;
     this.stateTimer = null;
     this.players = [];
+    this.lastUrl = '';
+    this.lastName = '';
+    this.lastCode = '';
+    this.manualClose = false;
+    this.autoReconnect = true;
+    this.reconnectAttempts = 0;
+    this.reconnectTimer = null;
   }
 
-  connect(url, name, roomCode) {
-    this.disconnect();
+  connect(url, name, roomCode, isReconnect = false) {
+    if (!isReconnect) this.disconnect();
+    else this._clearTimers();
+    this.manualClose = false;
+    this.lastUrl = url;
+    this.lastName = name;
+    this.lastCode = roomCode || '';
+
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'https:' && /^ws:\/\//i.test(url)) {
+      return Promise.reject(new Error('HTTPS sites block plain ws:// — use wss:// for playit.gg or open locally over http://localhost:8080.'));
+    }
+
     return new Promise((resolve, reject) => {
       let settled = false;
       try {
@@ -44,9 +61,10 @@ export class NetClient {
 
       this.ws.onopen = () => {
         this.connected = true;
+        this.reconnectAttempts = 0;
         this.send({ type: 'join', name, code: roomCode || '' });
         this.rttTimer = setInterval(() => this.send({ type: 'rtt', ts: performance.now() }), 3000);
-        if (this.handlers.onStatus) this.handlers.onStatus('connected', 'CONNECTED');
+        if (this.handlers.onStatus) this.handlers.onStatus('connected', isReconnect ? 'RECONNECTED' : 'CONNECTED');
       };
 
       this.ws.onmessage = ev => {
@@ -81,12 +99,33 @@ export class NetClient {
       this.ws.onclose = () => {
         const wasConnected = this.connected;
         this.connected = false;
+        this._clearTimers();
+        if (wasConnected && !this.manualClose && this.autoReconnect && this.lastUrl && this.reconnectAttempts < 5) {
+          this.reconnectAttempts++;
+          const delay = Math.min(8000, 1200 * this.reconnectAttempts);
+          if (this.handlers.onStatus) this.handlers.onStatus('reconnecting', `RECONNECTING (${this.reconnectAttempts}/5)…`);
+          this.reconnectTimer = setTimeout(() => {
+            this.connect(this.lastUrl, this.lastName, this.lastCode || this.roomCode || '', true).catch(() => {});
+          }, delay);
+          return;
+        }
         this.roomCode = null;
         this.isHost = false;
-        if (this.rttTimer) { clearInterval(this.rttTimer); this.rttTimer = null; }
         if (this.handlers.onStatus) this.handlers.onStatus('disconnected', wasConnected ? 'DISCONNECTED' : 'OFFLINE');
       };
     });
+  }
+
+  _clearTimers() {
+    if (this.rttTimer) { clearInterval(this.rttTimer); this.rttTimer = null; }
+    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+  }
+
+  rttQuality() {
+    if (!this.connected) return 'off';
+    if (this.rtt <= 80) return 'good';
+    if (this.rtt <= 160) return 'ok';
+    return 'poor';
   }
 
   send(obj) {
@@ -113,7 +152,8 @@ export class NetClient {
   sendChat(text) { this.send({ type: 'chat', text }); }
 
   disconnect() {
-    if (this.rttTimer) { clearInterval(this.rttTimer); this.rttTimer = null; }
+    this.manualClose = true;
+    this._clearTimers();
     if (this.ws) {
       try { this.ws.close(); } catch (_) {}
       this.ws = null;

@@ -4,8 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#131f1b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>DUSTLINE — Tactical Battle Royale (Multiplayer)</title>
-<link rel="stylesheet" href="css/style.css?v=2.1">
+<link rel="stylesheet" href="css/style.css?v=2.2">
 </head>
 <body>
 <main id="gameShell" aria-label="Dustline Tactical Battle Royale">
@@ -168,12 +174,21 @@
           <label class="srow"><span>Auto-Pickup Supplies</span><input id="sAutoLoot" type="checkbox"></label>
         </div>
         <div class="set-group">
-          <h3>GRAPHICS &amp; HUD</h3>
-          <label class="srow"><span>Quality Preset</span><select id="sQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+          <h3>DEVICE &amp; CONTROLS</h3>
+          <div id="hwSummary" class="hw-badge">Detecting GPU &amp; CPU…</div>
+          <label class="srow"><span>Touch Controls</span><select id="sTouch"><option value="auto">Auto (Mobile/Tablet)</option><option value="on">Always On</option><option value="off">Off</option></select></label>
+          <label class="srow"><span>Gamepad / Controller</span><input id="sGamepad" type="checkbox"></label>
+          <label class="srow"><span>Auto-Reconnect (MP)</span><input id="sReconnect" type="checkbox"></label>
+        </div>
+        <div class="set-group">
+          <h3>GRAPHICS &amp; OPTIMIZATION</h3>
+          <label class="srow"><span>Quality Preset</span><select id="sQuality"><option value="auto">Auto (Detect GPU/CPU)</option><option value="low">Low (Eco / Old GPU)</option><option value="medium">Medium (Balanced)</option><option value="high">High (Desktop)</option><option value="ultra">Ultra (High-End GPU)</option></select></label>
+          <label class="srow"><span>Adaptive Resolution</span><input id="sAdaptive" type="checkbox"></label>
           <label class="srow"><span>Dynamic Shadows</span><input id="sShadows" type="checkbox"></label>
           <label class="srow"><span>Drifting Clouds</span><input id="sClouds" type="checkbox"></label>
           <label class="srow"><span>Dust &amp; Particles</span><input id="sParticles" type="checkbox"></label>
           <label class="srow"><span>Show FPS Counter</span><input id="sFps" type="checkbox"></label>
+          <label class="srow"><span>Perf Telemetry (GPU/ms)</span><input id="sPerf" type="checkbox"></label>
           <label class="srow"><span>Crosshair Style</span><select id="sCrossStyle"><option value="tactical">Tactical</option><option value="classic">Classic</option><option value="dot">Center Dot</option></select></label>
           <label class="srow"><span>Crosshair Color</span><select id="sCrossColor"><option value="#f1efe5">White</option><option value="#5be3d0">Cyan</option><option value="#ffcf66">Amber</option><option value="#6ff09d">Green</option><option value="#ff5e45">Red</option></select></label>
           <label class="srow"><span>Damage Numbers</span><input id="sDmgNums" type="checkbox"></label>
@@ -322,10 +337,44 @@
     </div>
   </div>
 
+  <!-- Touch Controls Overlay (Auto on touch devices / toggle in Settings) -->
+  <div id="touchHud" hidden>
+    <div id="touchLook" aria-label="Look pad"></div>
+    <div id="touchJoy" aria-label="Movement stick"><div id="touchKnob"></div></div>
+    <div class="touch-top-row">
+      <button type="button" data-tact="map">MAP</button>
+      <button type="button" data-tact="inv">BAG</button>
+      <button type="button" data-tact="cam">CAM</button>
+      <button type="button" data-tact="leanL">L</button>
+      <button type="button" data-tact="leanR">R</button>
+    </div>
+    <div class="touch-actions">
+      <button type="button" class="t-fire" data-tact="fire">FIRE</button>
+      <button type="button" class="t-ads" data-tact="ads">ADS</button>
+      <button type="button" class="t-jump" data-tact="jump">JMP</button>
+      <button type="button" class="t-crouch" data-tact="crouch">CRC</button>
+      <button type="button" class="t-prone" data-tact="prone">PRN</button>
+      <button type="button" class="t-reload" data-tact="reload">RLD</button>
+      <button type="button" class="t-use" data-tact="use">USE</button>
+      <button type="button" class="t-heal" data-tact="heal">MED</button>
+      <button type="button" class="t-frag" data-tact="frag">FRG</button>
+      <button type="button" class="t-smoke" data-tact="smoke">SMK</button>
+    </div>
+  </div>
+
   <!-- Full Tactical Map Overlay [M] -->
   <div id="bigMapOverlay" class="overlay" hidden>
     <div class="overlay-card map-card">
-      <div class="ov-head"><span>TACTICAL MAP — CLICK TO PING WAYPOINT</span><button id="closeMapBtn" type="button">[M] CLOSE</button></div>
+      <div class="ov-head">
+        <span>TACTICAL MAP · TAP/CLICK TO PING</span>
+        <div class="map-tools">
+          <button id="mapZoomOutBtn" type="button">−</button>
+          <span id="mapZoomLabel">1.0×</span>
+          <button id="mapZoomInBtn" type="button">+</button>
+          <button id="mapResetBtn" type="button">RESET</button>
+          <button id="closeMapBtn" type="button">[M] CLOSE</button>
+        </div>
+      </div>
       <canvas id="bigMapCanvas"></canvas>
     </div>
   </div>
@@ -333,19 +382,41 @@
   <!-- Inventory & Gear Overlay [TAB] -->
   <div id="invOverlay" class="overlay" hidden>
     <div class="overlay-card inv-card">
-      <div class="ov-head"><span>INVENTORY &amp; MEDICAL</span><button id="closeInvBtn" type="button">[TAB] CLOSE</button></div>
+      <div class="ov-head"><span>INVENTORY · BACKPACK &amp; LOADOUT</span><button id="closeInvBtn" type="button">[TAB] CLOSE</button></div>
+      <div class="inv-cap">
+        <div class="inv-cap-row"><span>CAPACITY</span><strong id="invWeightTxt">0 / 140</strong></div>
+        <div class="bar"><i id="invWeightBar"></i></div>
+      </div>
       <div id="invBody" class="inv-grid">
         <div class="inv-slot"><span>ARMOR VEST</span><strong id="invVest">LV.1</strong></div>
         <div class="inv-slot"><span>HELMET</span><strong id="invHelmet">LV.1</strong></div>
+        <div class="inv-slot"><span>BACKPACK</span><strong id="invBag">LV.1</strong></div>
+        <div class="inv-slot"><span>COMPENSATOR</span><strong id="invAttComp">EMPTY</strong></div>
+        <div class="inv-slot"><span>EXTENDED MAG</span><strong id="invAttMag">EMPTY</strong></div>
+        <div class="inv-slot"><span>4× TACTICAL SCOPE</span><strong id="invAttScope">EMPTY</strong></div>
         <button class="inv-use" type="button" data-use="med"><span>FIRST AID (+80 HP)</span><strong id="invMeds">1</strong></button>
         <button class="inv-use" type="button" data-use="band"><span>BANDAGE (+28 HP)</span><strong id="invBandages">3</strong></button>
-        <button class="inv-use" type="button" data-use="drink"><span>ENERGY DRINK (+35 BOOST)</span><strong id="invDrinks">1</strong></button>
-        <button class="inv-use" type="button" data-use="pain"><span>PAINKILLER (+60 BOOST)</span><strong id="invPains">1</strong></button>
+        <button class="inv-use" type="button" data-use="drink"><span>ENERGY DRINK (+35)</span><strong id="invDrinks">1</strong></button>
+        <button class="inv-use" type="button" data-use="pain"><span>PAINKILLER (+60)</span><strong id="invPains">1</strong></button>
         <div class="inv-slot"><span>FRAG GRENADES [G]</span><strong id="invFrags">3</strong></div>
         <div class="inv-slot"><span>SMOKE GRENADES [T]</span><strong id="invSmokes">2</strong></div>
       </div>
+      <h4 class="inv-subhead">LOADOUT</h4>
+      <div id="invWeapons" class="inv-weapons"></div>
+      <h4 class="inv-subhead">NEARBY GROUND LOOT (TAP TO PICK UP)</h4>
+      <div id="invNearby" class="inv-nearby"></div>
     </div>
   </div>
+
+  <div id="glLostBanner" class="overlay" hidden>
+    <div class="overlay-card gl-card">
+      <h3>GPU CONTEXT LOST</h3>
+      <p>Graphics driver reset or tab was suspended. Waiting to recover automatically…</p>
+      <button type="button" onclick="location.reload()">RELOAD GAME</button>
+    </div>
+  </div>
+
+  <div id="perfBadge" class="perf-badge" hidden>60 FPS · 16.6ms</div>
 
   <div id="hurt"></div>
   <div id="healFlash"></div>
@@ -358,6 +429,11 @@ if (location.protocol === 'file:') {
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script type="module" src="js/main.js?v=2.1"></script>
+<script type="module" src="js/main.js?v=2.2"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(function () {});
+}
+</script>
 </body>
 </html>

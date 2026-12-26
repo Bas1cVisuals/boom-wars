@@ -1,0 +1,19 @@
+{
+  "name": "DUSTLINE — Tactical Battle Royale",
+  "short_name": "DUSTLINE",
+  "description": "Multi-device 3D tactical battle royale with solo bots and playit.gg multiplayer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#131f1b",
+  "theme_color": "#131f1b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

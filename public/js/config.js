@@ -97,6 +97,33 @@ export const WEAPON_DEFS = [
 
 export const VEST_REDUCTION = [0, 0.30, 0.44, 0.58];
 export const HELMET_REDUCTION = [0, 0.30, 0.42, 0.55];
+export const BACKPACK_CAPACITY = [100, 140, 200, 280];
+
+export const LOOT_META = {
+  ammo: { name: 'Ammo Crate', short: 'AMMO', w: 0, cat: 'ammo' },
+  medkit: { name: 'First Aid Kit', short: 'MED', w: 10, cat: 'heal' },
+  bandage: { name: 'Bandage', short: 'BAND', w: 3, cat: 'heal' },
+  drink: { name: 'Energy Drink', short: 'DRINK', w: 4, cat: 'boost' },
+  painkiller: { name: 'Painkiller', short: 'PAIN', w: 6, cat: 'boost' },
+  frag: { name: 'Frag Grenade', short: 'FRAG', w: 14, cat: 'throw' },
+  smoke: { name: 'Smoke Grenade', short: 'SMOKE', w: 12, cat: 'throw' },
+  vest2: { name: 'Lv.2 Armor Vest', short: 'V2', w: 0, cat: 'gear' },
+  vest3: { name: 'Lv.3 Heavy Vest', short: 'V3', w: 0, cat: 'gear' },
+  helmet2: { name: 'Lv.2 Helmet', short: 'H2', w: 0, cat: 'gear' },
+  helmet3: { name: 'Lv.3 Helmet', short: 'H3', w: 0, cat: 'gear' },
+  bag2: { name: 'Lv.2 Backpack (+60 cap)', short: 'B2', w: 0, cat: 'gear' },
+  bag3: { name: 'Lv.3 Backpack (+140 cap)', short: 'B3', w: 0, cat: 'gear' },
+  comp: { name: 'Compensator (−32% recoil)', short: 'COMP', w: 0, cat: 'att' },
+  extmag: { name: 'Extended Mag (+35% mag)', short: 'EXT', w: 0, cat: 'att' },
+  scope4: { name: '4× Tactical Scope', short: '4×', w: 0, cat: 'att' }
+};
+
+export function gridSector(x, z) {
+  const step = (WORLD_RADIUS * 2) / 8;
+  const col = Math.max(0, Math.min(7, Math.floor((x + WORLD_RADIUS) / step)));
+  const row = Math.max(0, Math.min(7, Math.floor((z + WORLD_RADIUS) / step)));
+  return 'ABCDEFGH'[col] + (row + 1);
+}
 
 export const BOT_NAMES = [
   'KESTREL','MICA','ROOK','SABLE','FLINT','NOVA','DUNE','COBALT','WREN','EMBER',
@@ -123,12 +150,16 @@ export const DEFAULT_SETTINGS = {
   defaultCam: 'tpp',    // 'tpp' | 'fpp'
   fov: 72,
   autoPickup: true,
+  touchControls: 'auto', // 'auto' | 'on' | 'off'
+  gamepadEnabled: true,
   // Graphics
-  quality: 'high',      // 'low' | 'medium' | 'high' | 'ultra'
+  quality: 'auto',       // 'auto' | 'low' | 'medium' | 'high' | 'ultra'
+  adaptiveRes: true,
   shadows: true,
   particles: true,
   clouds: true,
   showFps: false,
+  showPerf: false,
   timeOfDay: 'golden',
   // HUD
   crosshairColor: '#f1efe5',
@@ -143,6 +174,7 @@ export const DEFAULT_SETTINGS = {
   redZone: true,
   botBackfill: true,
   friendlyFire: false,
+  autoReconnect: true,
   teamMode: 'solo',
   callsign: 'OPERATOR'
 };
