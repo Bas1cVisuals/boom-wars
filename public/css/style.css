@@ -315,6 +315,20 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 #windLines{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;background:repeating-radial-gradient(circle at 50% 50%,transparent 0,transparent 14px,rgba(241,239,229,.12) 15px,transparent 17px),radial-gradient(circle at center,transparent 42%,rgba(232,247,242,.22) 100%);transition:opacity .25s ease;mix-blend-mode:screen}
 #windLines.active{opacity:1;animation:windPulse .32s linear infinite}
 @keyframes windPulse{0%{transform:scale(1)}100%{transform:scale(1.08)}}
+.eos-box{margin-top:10px;padding:9px 11px;border:1px solid #3c544f;background:#132322;border-radius:3px}
+.eos-head{display:flex;justify-content:space-between;align-items:center;font:9.5px "Courier New",monospace;color:var(--teal);letter-spacing:1px}
+.eos-head strong{color:var(--muted);font-size:9px}
+.eos-head strong.online{color:#6ff09d}
+.eos-status{margin:5px 0 0;font:9.5px/1.4 "Courier New",monospace;color:var(--muted)}
+.privacy-note{margin:8px 0 0;font:9.5px/1.4 "Courier New",monospace;color:var(--muted)}
+.privacy-note a,.privacy-banner a{color:var(--teal)}
+button.danger{border-color:var(--crit);color:var(--crit)}
+button.danger:hover{background:rgba(255,90,58,.2)}
+.privacy-banner{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:35;width:min(640px,calc(100% - 20px));background:rgba(13,22,19,.97);border:1px solid var(--teal);padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,.6);font-size:11px}
+.pb-text{display:flex;flex-direction:column;gap:2px;color:var(--muted)}
+.pb-text strong{color:var(--paper);font-size:11.5px}
+.pb-actions{display:flex;gap:6px;flex-shrink:0}
+@media(max-width:640px){.privacy-banner{flex-direction:column;align-items:stretch}}
 #hurt{position:absolute;z-index:1;inset:56px 0 0;border:0 solid var(--crit);pointer-events:none}
 #healFlash{position:absolute;z-index:1;inset:56px 0 0;border:6px solid var(--heal);opacity:0;pointer-events:none}
 #toast{position:absolute;z-index:10;left:50%;top:116px;transform:translateX(-50%);background:rgba(16,27,23,.95);border-left:3px solid var(--accent);padding:8px 14px;font:11px "Courier New",monospace;pointer-events:none;max-width:min(460px,92vw);text-align:center}

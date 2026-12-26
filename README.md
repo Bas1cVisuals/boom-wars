@@ -119,3 +119,54 @@ boom-wars/
 | Tactical Map (zoom/pan/ping) | `M` | `Back / View` |
 | Inventory & Nearby Loot | `Tab` | D-Pad Left |
 | Chat / Pause | `Enter` / `P` or `Esc` | `Start` |
+
+---
+
+## Player Data Protection & Privacy
+
+- **Privacy Policy**: [public/privacy.html](public/privacy.html) (GDPR / India DPDP / CCPA aligned).
+- **First-launch consent banner**: Essential Only / Accept choice persisted in `localStorage`.
+- **Settings → Privacy & Data Protection**:
+  - Toggle multiplayer callsign sharing & anonymous diagnostics (off by default).
+  - **Export My Data (JSON)** with SHA-256 integrity checksum.
+  - **Delete All Data** (wipes settings, stats, coins, skins, caches, and EOS session).
+- **Server hardening**: Security HTTP headers (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`), callsign sanitization, and per-connection WebSocket rate limiting (60 msgs/s).
+
+---
+
+## Epic Online Services (EOS) Integration
+
+Boom Wars includes a real **OAuth 2.0 + PKCE** client adapter (`public/js/eos.js`) and secure server-side token exchange (`server/eos_proxy.js`). Client secrets are **never** sent to browsers or native apps.
+
+1. Create a product & client in the [Epic Games Developer Portal](https://dev.epicgames.com/portal/).
+2. Copy `.env.example` to `.env` (or set environment variables on your host server):
+   ```bash
+   EOS_PRODUCT_ID=...
+   EOS_SANDBOX_ID=...
+   EOS_DEPLOYMENT_ID=...
+   EOS_CLIENT_ID=...
+   EOS_CLIENT_SECRET=...
+   EOS_REDIRECT_URI=https://bas1cvisuals.github.io/boom-wars/
+   ```
+3. Start the server (`npm start`) — `/api/eos/config` and `/api/eos/token` activate automatically.
+
+---
+
+## Native Android (`.apk`) & Windows (`.exe`) Apps
+
+### Android App (Capacitor)
+- Config: `capacitor.config.json` (`com.bas1cvisuals.boomwars`, targets `public/`).
+- **Build in the cloud (no local Android SDK needed)**: Go to **GitHub → Actions → Build Android APK (Capacitor) → Run workflow**, then download the **`boom-wars-android-apk`** artifact (`app-debug.apk`).
+- **Build locally** (requires Android Studio / SDK):
+  ```bash
+  npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+  npx cap add android && npx cap sync android && npx cap open android
+  ```
+
+### Windows Desktop App (Electron)
+- Wrapper: `desktop/main.js`, `desktop/preload.js`, `desktop/package.json` (hardware GPU acceleration enabled, sandboxed `contextIsolation: true`, `nodeIntegration: false`, `F11` fullscreen).
+- **Build in the cloud**: Go to **GitHub → Actions → Build Windows Installer (Electron) → Run workflow**, then download the **`boom-wars-windows-exe`** artifact (NSIS installer & portable `.exe`).
+- **Build locally**:
+  ```bash
+  cd desktop && npm install && npm run build:win
+  ```

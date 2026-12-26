@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { handleUpgrade } = require('./ws');
 const { Room } = require('./room');
+const { getPublicEosConfig, handleEosTokenExchange } = require('./eos_proxy');
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -42,11 +43,45 @@ function getOrCreateRoom(code, hostId) {
   return room;
 }
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()'
+};
+
 const server = http.createServer((req, res) => {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: clientRoom.size, uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: clientRoom.size, eosConfigured: getPublicEosConfig().configured, uptime: Math.round(process.uptime()) }));
+    return;
+  }
+
+  // Epic Online Services public config & secure server-side OAuth2 PKCE token exchange
+  if (urlPath === '/api/eos/config' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(getPublicEosConfig()));
+    return;
+  }
+  if (urlPath === '/api/eos/token' && req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
+    res.end();
+    return;
+  }
+  if (urlPath === '/api/eos/token' && req.method === 'POST') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    let raw = '';
+    req.on('data', chunk => {
+      raw += chunk;
+      if (raw.length > 8192) req.destroy();
+    });
+    req.on('end', () => {
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch (_) {}
+      handleEosTokenExchange(body, res);
+    });
     return;
   }
 
@@ -80,8 +115,15 @@ server.on('upgrade', (req, socket) => {
   if (!ws) return;
 
   ws.sendJSON({ type: 'welcome', id });
+  let msgCount = 0, windowStart = Date.now();
 
   ws.on('message', raw => {
+    // Per-connection rate limit to protect rooms & players from spam/DoS
+    const nowMs = Date.now();
+    if (nowMs - windowStart >= 1000) { msgCount = 0; windowStart = nowMs; }
+    msgCount++;
+    if (msgCount > 60) return;
+
     let msg;
     try { msg = JSON.parse(raw); } catch (_) { return; }
     if (!msg || typeof msg.type !== 'string') return;

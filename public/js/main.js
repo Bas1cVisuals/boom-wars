@@ -11,6 +11,8 @@ import { HudManager, formatTime } from './hud.js';
 import { detectHardware, resolveQualityProfile, AdaptiveScaler, RefreshRateMonitor } from './hardware.js';
 import { TouchController, GamepadController } from './controls.js';
 import { STORE_CATALOG, loadEconomy, saveEconomy, getStoreItem, getEquippedOutfit, getEquippedWeaponSkin, getEquippedChute, calcMatchReward } from './store.js';
+import { loadPrivacyConsent, savePrivacyConsent, downloadPlayerDataExport, deleteAllPlayerData, sanitizeCallsign } from './privacy.js';
+import { EosClient } from './eos.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (n, a, b) => (n < a ? a : n > b ? b : n);
@@ -62,6 +64,10 @@ const dom = {
   dPlace: $('dPlace'), dKills: $('dKills'), dDmg: $('dDmg'), dTime: $('dTime'), dCoins: $('dCoins'),
   deathCountdown: $('deathCountdown'), deathFill: $('deathFill'),
   deathPlayBtn: $('deathPlayBtn'), deathLobbyBtn: $('deathLobbyBtn'), deathStayBtn: $('deathStayBtn'),
+  eosBadge: $('eosBadge'), eosStatus: $('eosStatus'), eosLoginBtn: $('eosLoginBtn'), eosLogoutBtn: $('eosLogoutBtn'),
+  pShareCallsign: $('pShareCallsign'), pDiagnostics: $('pDiagnostics'),
+  exportDataBtn: $('exportDataBtn'), deleteDataBtn: $('deleteDataBtn'),
+  privacyBanner: $('privacyBanner'), pbEssentialBtn: $('pbEssentialBtn'), pbAcceptBtn: $('pbAcceptBtn'),
   gameShell: $('gameShell')
 };
 const slotBtns = Array.from(dom.weaponSlots.children);
@@ -70,6 +76,8 @@ const slotCnts = slotBtns.map(b => b.querySelector('small'));
 const settings = loadSettings();
 const career = loadCareer();
 const economy = loadEconomy();
+let privacyConsent = loadPrivacyConsent();
+const eos = new EosClient();
 const sound = new SoundEngine(settings);
 const hud = new HudManager(dom);
 
@@ -1822,10 +1830,93 @@ if (urlParams.get('room')) {
 }
 document.querySelectorAll('.preset-row button').forEach(b => b.addEventListener('click', () => { dom.mpUrl.value = b.dataset.ws; }));
 dom.mpConnectBtn.addEventListener('click', async () => {
-  settings.callsign = dom.mpName.value.trim() || 'OPERATOR'; saveSettings(settings);
+  settings.callsign = sanitizeCallsign(dom.mpName.value); saveSettings(settings);
+  const netName = privacyConsent.shareCallsign ? settings.callsign : 'PLAYER';
   dom.mpStatus.textContent = `Connecting to ${dom.mpUrl.value}…`;
-  try { await net.connect(dom.mpUrl.value.trim(), settings.callsign, dom.mpRoom.value.trim().toUpperCase()); }
+  try { await net.connect(dom.mpUrl.value.trim(), netName, dom.mpRoom.value.trim().toUpperCase()); }
   catch (e) { dom.mpStatus.textContent = `Failed: ${e.message}`; }
+});
+
+// Privacy & Data Protection UI wiring
+if (dom.pShareCallsign) {
+  dom.pShareCallsign.checked = !!privacyConsent.shareCallsign;
+  dom.pShareCallsign.addEventListener('change', () => {
+    privacyConsent = savePrivacyConsent({ ...privacyConsent, shareCallsign: dom.pShareCallsign.checked, decided: true });
+    toast(privacyConsent.shareCallsign ? 'Callsign sharing enabled' : 'Anonymous callsign mode active', 1.8);
+  });
+}
+if (dom.pDiagnostics) {
+  dom.pDiagnostics.checked = !!privacyConsent.diagnostics;
+  dom.pDiagnostics.addEventListener('change', () => {
+    privacyConsent = savePrivacyConsent({ ...privacyConsent, diagnostics: dom.pDiagnostics.checked, decided: true });
+  });
+}
+if (dom.exportDataBtn) dom.exportDataBtn.addEventListener('click', async () => {
+  await downloadPlayerDataExport();
+  toast('Your Boom Wars data was exported as JSON (with SHA-256 checksum).', 2.6);
+});
+if (dom.deleteDataBtn) dom.deleteDataBtn.addEventListener('click', async () => {
+  const ok = typeof confirm !== 'function' || confirm('Permanently delete ALL local Boom Wars data (settings, career stats, coins, skins, EOS session)?');
+  if (!ok) return;
+  await deleteAllPlayerData();
+  eos.signOut();
+  toast('All player data deleted. Reloading…', 1.8);
+  setTimeout(() => location.reload(), 900);
+});
+if (dom.privacyBanner && !privacyConsent.decided) {
+  dom.privacyBanner.hidden = false;
+  const closeBanner = diag => {
+    privacyConsent = savePrivacyConsent({ ...privacyConsent, decided: true, diagnostics: diag });
+    if (dom.pDiagnostics) dom.pDiagnostics.checked = diag;
+    dom.privacyBanner.hidden = true;
+  };
+  if (dom.pbEssentialBtn) dom.pbEssentialBtn.addEventListener('click', () => closeBanner(false));
+  if (dom.pbAcceptBtn) dom.pbAcceptBtn.addEventListener('click', () => closeBanner(true));
+}
+
+// Epic Online Services (EOS) wiring
+function refreshEosUI() {
+  if (!dom.eosBadge) return;
+  if (eos.isSignedIn()) {
+    dom.eosBadge.textContent = 'SIGNED IN';
+    if (dom.eosBadge.classList) dom.eosBadge.classList.add('online');
+    dom.eosStatus.textContent = `Connected as ${eos.getDisplayName()} via Epic Games OAuth2.`;
+    dom.eosLoginBtn.hidden = true;
+    dom.eosLogoutBtn.hidden = false;
+  } else if (eos.isConfigured()) {
+    dom.eosBadge.textContent = 'READY';
+    if (dom.eosBadge.classList) dom.eosBadge.classList.remove('online');
+    dom.eosStatus.textContent = 'Epic Online Services configured. Sign in with Epic Games.';
+    dom.eosLoginBtn.hidden = false;
+    dom.eosLogoutBtn.hidden = true;
+  } else {
+    dom.eosBadge.textContent = 'NOT CONFIGURED';
+    if (dom.eosBadge.classList) dom.eosBadge.classList.remove('online');
+    dom.eosStatus.textContent = eos.config.reason || 'Add EOS_* env vars from Epic Developer Portal to enable Epic sign-in.';
+    dom.eosLoginBtn.hidden = false;
+    dom.eosLogoutBtn.hidden = true;
+  }
+}
+(async () => {
+  try {
+    await eos.loadConfig();
+    if (new URLSearchParams(location.search).has('code')) {
+      const sess = await eos.handleOAuthCallback();
+      if (sess) { settings.callsign = sanitizeCallsign(sess.displayName); dom.mpName.value = settings.callsign; saveSettings(settings); toast(`Signed in with Epic as ${sess.displayName}`, 2.6); }
+    }
+  } catch (err) {
+    if (dom.eosStatus) dom.eosStatus.textContent = `EOS notice: ${err.message || err}`;
+  }
+  refreshEosUI();
+})();
+if (dom.eosLoginBtn) dom.eosLoginBtn.addEventListener('click', async () => {
+  try { await eos.beginLogin(); }
+  catch (err) { toast(err.message || 'EOS not configured yet', 3.2); if (dom.eosStatus) dom.eosStatus.textContent = err.message || 'EOS unavailable.'; }
+});
+if (dom.eosLogoutBtn) dom.eosLogoutBtn.addEventListener('click', () => {
+  eos.signOut();
+  refreshEosUI();
+  toast('Signed out of Epic Games.', 1.8);
 });
 dom.mpLeaveBtn.addEventListener('click', () => net.disconnect());
 dom.mpCopyBtn.addEventListener('click', () => {

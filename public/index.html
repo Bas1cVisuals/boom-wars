@@ -11,7 +11,7 @@
 <link rel="icon" href="favicon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Boom Wars — Tactical Battle Royale (Multiplayer)</title>
-<link rel="stylesheet" href="css/style.css?v=5.0">
+<link rel="stylesheet" href="css/style.css?v=5.1">
 </head>
 <body>
 <!-- Animated Startup Logo Splash -->
@@ -163,6 +163,17 @@
           <button id="mpLeaveBtn" type="button" hidden>LEAVE</button>
           <button id="mpCopyBtn" type="button" hidden>COPY INVITE</button>
         </div>
+        <div class="eos-box">
+          <div class="eos-head">
+            <span>EPIC ONLINE SERVICES (EOS)</span>
+            <strong id="eosBadge">CHECKING…</strong>
+          </div>
+          <p id="eosStatus" class="eos-status">Sign in with Epic Games for cross-platform account identity (requires EOS credentials on server).</p>
+          <div class="actions-row" style="margin-top:6px">
+            <button id="eosLoginBtn" type="button" class="mini">SIGN IN WITH EPIC</button>
+            <button id="eosLogoutBtn" type="button" class="mini" hidden>SIGN OUT</button>
+          </div>
+        </div>
         <div id="mpStatus" class="mp-status">Not connected. Run <code>start_server.bat</code> &amp; point playit.gg to port <code>8080</code>.</div>
 
         <div id="mpRoomBox" class="mp-room" hidden>
@@ -228,6 +239,16 @@
           <label class="srow"><span>Killfeed</span><input id="sFeed" type="checkbox"></label>
           <label class="srow"><span>Minimap Size</span><select id="sMapSize"><option value="136">Small</option><option value="162">Normal</option><option value="200">Large</option></select></label>
           <label class="srow"><span>Red Zone Artillery</span><input id="sRedZone" type="checkbox"></label>
+        </div>
+        <div class="set-group">
+          <h3>PRIVACY &amp; DATA PROTECTION</h3>
+          <label class="srow"><span>Share Callsign in Multiplayer</span><input id="pShareCallsign" type="checkbox"></label>
+          <label class="srow"><span>Anonymous Perf Diagnostics</span><input id="pDiagnostics" type="checkbox"></label>
+          <div class="actions-row" style="margin-top:8px">
+            <button id="exportDataBtn" type="button" class="mini">EXPORT MY DATA (JSON)</button>
+            <button id="deleteDataBtn" type="button" class="mini danger">DELETE ALL DATA</button>
+          </div>
+          <p class="privacy-note">Local-only storage — zero ad trackers. Read our <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         </div>
         <div class="actions-row">
           <button id="resetSettingsBtn" type="button">RESET DEFAULTS</button>
@@ -477,6 +498,18 @@
     </div>
   </section>
 
+  <!-- First-Launch Privacy & Data Protection Consent Banner -->
+  <div id="privacyBanner" class="privacy-banner" role="dialog" aria-label="Privacy settings" hidden>
+    <div class="pb-text">
+      <strong>Player Data Protection</strong>
+      <span>Boom Wars stores settings, stats, and coins locally on your device only. No ad trackers, no data selling. <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span>
+    </div>
+    <div class="pb-actions">
+      <button id="pbEssentialBtn" type="button" class="mini">ESSENTIAL ONLY</button>
+      <button id="pbAcceptBtn" type="button" class="primary mini">ACCEPT</button>
+    </div>
+  </div>
+
   <div id="windLines" aria-hidden="true"></div>
   <div id="hurt"></div>
   <div id="healFlash"></div>
@@ -489,7 +522,7 @@ if (location.protocol === 'file:') {
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script type="module" src="js/main.js?v=5.0"></script>
+<script type="module" src="js/main.js?v=5.1"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(function () {});

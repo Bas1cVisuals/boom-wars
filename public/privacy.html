@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#131f1b">
+<link rel="icon" href="favicon-64.png" type="image/png">
+<title>Boom Wars — Privacy &amp; Player Data Protection</title>
+<style>
+  body{margin:0;background:#101a16;color:#f1efe5;font-family:Arial,Helvetica,sans-serif;line-height:1.6}
+  main{max-width:780px;margin:0 auto;padding:32px 20px 64px}
+  header{display:flex;align-items:center;gap:14px;border-bottom:1px solid #3f5046;padding-bottom:16px;margin-bottom:24px}
+  header img{width:48px;height:48px;border-radius:10px}
+  h1{margin:0;font-size:26px;letter-spacing:1px}
+  h2{color:#ffac78;font-size:17px;margin-top:28px;border-left:3px solid #5be3d0;padding-left:10px}
+  p,li{color:#cbd5cb;font-size:14px}
+  code{background:#1b2c25;padding:2px 6px;border-radius:3px;color:#5be3d0;font-size:12px}
+  a{color:#5be3d0}
+  .back{display:inline-block;margin-top:26px;padding:10px 18px;background:#ffac78;color:#131f1b;font-weight:800;text-decoration:none;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon-192.png" alt="Boom Wars">
+    <div>
+      <h1>Boom Wars — Privacy &amp; Data Protection</h1>
+      <small style="color:#5be3d0;font-family:monospace">EFFECTIVE: DECEMBER 2026 · VERSION 1.0</small>
+    </div>
+  </header>
+
+  <p>Boom Wars is built with <strong>privacy by design</strong> and <strong>data minimization</strong>. We do not sell, rent, or trade player data, and we do not run third-party ad trackers.</p>
+
+  <h2>1. What Data Is Stored</h2>
+  <ul>
+    <li><strong>Local Device Storage (<code>localStorage</code>)</strong>: Your graphics/audio/control settings, career match stats, earned coin balance, unlocked cosmetic skins, and privacy preferences. This stays on your device.</li>
+    <li><strong>Multiplayer (Ephemeral RAM Only)</strong>: When you join a friend's room over WebSocket (<code>playit.gg</code> or localhost), your chosen callsign, team, position, and chat messages are relayed in memory only while you are connected. Nothing is saved to a server database.</li>
+    <li><strong>Epic Online Services (Optional)</strong>: If the host server configures Epic Online Services (EOS) and you choose to sign in with Epic Games, authentication uses OAuth 2.0 with PKCE via Epic Games' official servers. Boom Wars never sees or stores your Epic password, and server-side client secrets are never sent to your device.</li>
+    <li><strong>Anonymous Diagnostics (Off by Default)</strong>: Optional performance metrics are disabled unless you explicitly enable them in Settings → Privacy.</li>
+  </ul>
+
+  <h2>2. Your Rights &amp; Controls (GDPR / DPDP / CCPA)</h2>
+  <ul>
+    <li><strong>Consent Control</strong>: Manage callsign sharing and diagnostics anytime under <strong>Settings → Privacy &amp; Data Protection</strong>.</li>
+    <li><strong>Export / Portability</strong>: Download a complete JSON copy of your local game data (with a SHA-256 integrity hash) using <strong>Export My Data</strong>.</li>
+    <li><strong>Right to Erasure</strong>: Permanently clear all local settings, stats, coins, privacy choices, cached files, and EOS session data in one click using <strong>Delete All My Data</strong>.</li>
+  </ul>
+
+  <h2>3. Security Measures</h2>
+  <ul>
+    <li>HTTPS/WSS encrypted transport for live hosting and multiplayer connections.</li>
+    <li>Strict server-side input sanitization, message length caps, and per-connection WebSocket rate limiting to prevent abuse or XSS injection.</li>
+    <li>Security HTTP headers (<code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, <code>Permissions-Policy</code>).</li>
+    <li>Sandboxed native desktop wrapper (<code>contextIsolation: true</code>, <code>nodeIntegration: false</code>).</li>
+  </ul>
+
+  <h2>4. Children's Privacy</h2>
+  <p>Boom Wars does not knowingly collect personal information from children. Callsigns should be nicknames only—do not enter your real name, email, phone number, or address in callsigns or in-game chat.</p>
+
+  <h2>5. Contact &amp; Source</h2>
+  <p>Project repository and issue tracker: <a href="https://github.com/Bas1cVisuals/boom-wars">github.com/Bas1cVisuals/boom-wars</a>.</p>
+
+  <a class="back" href="./">← Back to Boom Wars</a>
+</main>
+</body>
+</html>
