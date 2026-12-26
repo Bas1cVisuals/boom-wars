@@ -1,0 +1,148 @@
+// Shared constants, weapons, POIs, match paces, and defaults for DUSTLINE: Tactical BR.
+
+export const WORLD_RADIUS = 225;
+export const ISLAND_LIMIT = 216;
+export const GRID_MIN = -240;
+export const GRID_MAX = 240;
+export const CELL_SIZE = 16;
+export const GRID_N = 30;
+export const BODY_HEIGHT = 2.18;
+export const BODY_RADIUS = 0.42;
+export const NAV_N = 149;
+export const NAV_STEP = 3;
+export const CAR_N = 57;
+export const CAR_STEP = 8;
+export const FIXED_DT = 1 / 60;
+
+export const DEFAULT_PLAYIT_HOST = 'wap-antiques.tun.ply.gg';
+
+export const POIS = [
+  { name: 'TOWNSHIP', x: -58, z: -48, r: 44 },
+  { name: 'COMPOUND', x: 56, z: -46, r: 42 },
+  { name: 'CROSSROADS', x: 0, z: 0, r: 30 },
+  { name: 'AIRFIELD', x: 0, z: -135, r: 48 },
+  { name: 'OASIS', x: -92, z: 76, r: 42 },
+  { name: 'DOCKS', x: 96, z: 82, r: 44 },
+  { name: 'RADIO HILL', x: -138, z: -56, r: 30 },
+  { name: 'OUTPOST', x: 138, z: -26, r: 32 }
+];
+
+export const PACE_CONFIG = {
+  blitz: {
+    label: 'BLITZ (~4m)',
+    phases: [
+      { wait: 18, shrink: 38, radius: 145 },
+      { wait: 16, shrink: 36, radius: 92 },
+      { wait: 14, shrink: 32, radius: 48 },
+      { wait: 12, shrink: 28, radius: 18 },
+      { wait: 10, shrink: 22, radius: 0 }
+    ]
+  },
+  standard: {
+    label: 'STANDARD (~8m)',
+    phases: [
+      { wait: 35, shrink: 55, radius: 155 },
+      { wait: 28, shrink: 52, radius: 105 },
+      { wait: 24, shrink: 46, radius: 64 },
+      { wait: 20, shrink: 40, radius: 34 },
+      { wait: 18, shrink: 34, radius: 14 },
+      { wait: 14, shrink: 26, radius: 0 }
+    ]
+  },
+  full: {
+    label: 'FULL (~14m)',
+    phases: [
+      { wait: 65, shrink: 85, radius: 160 },
+      { wait: 50, shrink: 75, radius: 112 },
+      { wait: 42, shrink: 68, radius: 70 },
+      { wait: 35, shrink: 58, radius: 38 },
+      { wait: 28, shrink: 48, radius: 16 },
+      { wait: 22, shrink: 36, radius: 0 }
+    ]
+  }
+};
+
+export const TIME_OF_DAY = {
+  noon: {
+    label: 'NOON', bg: '#b8d0d6', fog: '#cad8d6', hemiTop: '#fff7e8', hemiBot: '#6a7866', hemiInt: 2.15,
+    sunColor: '#fff6e0', sunInt: 2.55, sunPos: [-65, 190, 45],
+    sky: ['#3d7091', '#7eaec2', '#cde0df', '#e5dfcb', '#b7af94']
+  },
+  golden: {
+    label: 'GOLDEN HOUR', bg: '#cfcac0', fog: '#d9cbb6', hemiTop: '#ffe5be', hemiBot: '#5c6658', hemiInt: 1.9,
+    sunColor: '#ffd49b', sunInt: 2.45, sunPos: [-125, 112, 75],
+    sky: ['#3f637f', '#899ca4', '#e4c9a6', '#f2bf89', '#ab9578']
+  },
+  dusk: {
+    label: 'DUSK', bg: '#4f5a69', fog: '#6f6770', hemiTop: '#c49d92', hemiBot: '#2f383e', hemiInt: 1.25,
+    sunColor: '#ff9c6e', sunInt: 1.85, sunPos: [-165, 62, 95],
+    sky: ['#1e2b45', '#4c5270', '#a96e6b', '#e09a6e', '#584e4c']
+  },
+  overcast: {
+    label: 'OVERCAST', bg: '#aeb6b5', fog: '#b5bcba', hemiTop: '#e4e8e6', hemiBot: '#636c66', hemiInt: 2.25,
+    sunColor: '#eceee8', sunInt: 1.35, sunPos: [-60, 175, 30],
+    sky: ['#6e7c82', '#95a1a3', '#b8c0be', '#cfd3cc', '#9c9e93']
+  }
+};
+
+export const WEAPON_DEFS = [
+  { id: 0, name: 'AKM', short: 'AKM', kind: 'rifle', size: 30, damage: 29, delay: 0.132, reload: 2.05, spread: 0.0075, range: 220, recoil: 0.011, pellets: 1, startReserve: 180, pickup: 60, color: '#ffe8b5', sound: 'ak' },
+  { id: 1, name: 'M416', short: 'M416', kind: 'rifle', size: 30, damage: 24, delay: 0.105, reload: 1.85, spread: 0.0055, range: 230, recoil: 0.0075, pellets: 1, startReserve: 180, pickup: 60, color: '#fff2cc', sound: 'm4' },
+  { id: 2, name: 'UMP45', short: 'UMP', kind: 'smg', size: 32, damage: 19, delay: 0.088, reload: 1.45, spread: 0.016, range: 115, recoil: 0.0045, pellets: 1, startReserve: 160, pickup: 64, color: '#ffe29c', sound: 'smg' },
+  { id: 3, name: 'S12K SHOTGUN', short: 'S12K', kind: 'shotgun', size: 6, damage: 16, delay: 0.72, reload: 2.2, spread: 0.072, range: 38, recoil: 0.032, pellets: 8, startReserve: 24, pickup: 12, color: '#ffbf7a', sound: 'sg' },
+  { id: 4, name: 'KAR98K', short: 'KAR98', kind: 'sniper', size: 5, damage: 96, delay: 1.25, reload: 2.8, spread: 0.014, range: 340, recoil: 0.034, pellets: 1, startReserve: 25, pickup: 10, color: '#d8f7ff', sound: 'sniper' },
+  { id: 5, name: 'FRAG GRENADE', short: 'FRAG', kind: 'grenade', size: 3, damage: 135, delay: 0.85, reload: 0, spread: 0, range: 10.5, pellets: 0, startReserve: 0, pickup: 1, color: '#ffac78', sound: 'frag' },
+  { id: 6, name: 'SMOKE GRENADE', short: 'SMOKE', kind: 'smoke', size: 2, damage: 0, delay: 0.85, reload: 0, spread: 0, range: 9, pellets: 0, startReserve: 0, pickup: 1, color: '#e2f0ed', sound: 'smoke' }
+];
+
+export const VEST_REDUCTION = [0, 0.30, 0.44, 0.58];
+export const HELMET_REDUCTION = [0, 0.30, 0.42, 0.55];
+
+export const BOT_NAMES = [
+  'KESTREL','MICA','ROOK','SABLE','FLINT','NOVA','DUNE','COBALT','WREN','EMBER',
+  'ASH','ECHO','SLATE','HAZE','QUILL','VIPER','ORION','JACKAL','ATLAS','CINDER',
+  'LYNX','TALON','FROST','DELTA','NOMAD','RAVEN','GHOST','SPECTRE','VORTEX','STORM',
+  'DRIFT','CIPHER','VECTOR','PULSE','ONYX','COBALT','IRON','RECON','TITAN','APEX'
+];
+
+export const DEFAULT_SETTINGS = {
+  // Audio
+  masterVolume: 0.65,
+  sfxVolume: 0.8,
+  ambienceVolume: 0.45,
+  vehicleVolume: 0.55,
+  spatialAudio: true,
+  muted: false,
+  // Controls
+  sensitivity: 1.0,
+  adsMult: 0.65,
+  scopeMult: 0.32,
+  invertY: false,
+  crouchMode: 'toggle', // 'toggle' | 'hold'
+  aimMode: 'hold',      // 'hold' | 'toggle'
+  defaultCam: 'tpp',    // 'tpp' | 'fpp'
+  fov: 72,
+  autoPickup: true,
+  // Graphics
+  quality: 'high',      // 'low' | 'medium' | 'high' | 'ultra'
+  shadows: true,
+  particles: true,
+  clouds: true,
+  showFps: false,
+  timeOfDay: 'golden',
+  // HUD
+  crosshairColor: '#f1efe5',
+  crosshairStyle: 'tactical', // 'tactical' | 'classic' | 'dot'
+  showDamageNumbers: true,
+  showKillfeed: true,
+  minimapSize: 162,
+  // Gameplay / Match
+  pace: 'standard',
+  lobbySize: 36,
+  difficulty: 'normal',
+  redZone: true,
+  botBackfill: true,
+  friendlyFire: false,
+  teamMode: 'solo',
+  callsign: 'OPERATOR'
+};

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#131f1b">
+<title>DUSTLINE — Tactical Battle Royale (Multiplayer)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="gameShell" aria-label="Dustline Tactical Battle Royale">
+  <div id="world" aria-label="3D battle royale battlefield"></div>
+
+  <header id="top">
+    <div class="brand">
+      <div class="brand-mark">D</div>
+      <div>
+        <div class="brand-name">DUSTLINE</div>
+        <div class="brand-sub">TACTICAL BR · MULTIPLAYER</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="netBadge" class="badge">SOLO / LOCAL</span>
+      <span id="fpsBadge" class="badge" hidden>60 FPS</span>
+      <button id="muteBtn" type="button" title="Toggle Mute">AUDIO ON</button>
+      <button id="fullBtn" type="button" title="Fullscreen">FULL</button>
+      <button id="pauseBtn" type="button" hidden>PAUSE [P]</button>
+    </div>
+  </header>
+
+  <!-- Main Lobby / Pause / Debrief Overlay -->
+  <section id="menu">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <p id="menuEyebrow" class="eyebrow">DUSTLINE v2.0 / DESERT ISLAND</p>
+          <h1 id="menuTitle">SURVIVE THE<br>OUTPOST.</h1>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="play">PLAY</button>
+          <button type="button" class="tab" data-tab="mp">FRIENDS</button>
+          <button type="button" class="tab" data-tab="settings">SETTINGS</button>
+          <button type="button" class="tab" data-tab="stats">STATS</button>
+          <button type="button" class="tab" data-tab="keys">KEYS</button>
+        </div>
+      </div>
+
+      <!-- TAB: PLAY -->
+      <div class="tab-body" data-pane="play">
+        <p id="menuIntro" class="intro">Drop onto a 450m desert island with 8 named POIs, 7-weapon arsenal, Level 1–3 armor &amp; helmets, Boost drinks, Red Zone artillery, supply airdrops, lean/crouch/prone, TPP/FPP toggle, and playit.gg multiplayer.</p>
+
+        <div id="debriefCard" class="debrief" hidden>
+          <div class="debrief-main">
+            <div><strong id="resPlace">#1</strong><span>PLACEMENT</span></div>
+            <div><strong id="resKills">0</strong><span>ELIMS</span></div>
+            <div><strong id="resTime">0:00</strong><span>SURVIVED</span></div>
+          </div>
+          <div class="debrief-sub">
+            <div><strong id="resDmg">0</strong><span>DAMAGE</span></div>
+            <div><strong id="resHS">0</strong><span>HEADSHOTS</span></div>
+            <div><strong id="resAcc">0%</strong><span>ACCURACY</span></div>
+            <div><strong id="resDist">0m</strong><span>DISTANCE</span></div>
+          </div>
+        </div>
+
+        <div id="quickMatchOpts" class="opt-grid">
+          <label>Match Pace
+            <select id="optPace">
+              <option value="blitz">BLITZ (~4 min)</option>
+              <option value="standard" selected>STANDARD (~8 min)</option>
+              <option value="full">FULL PUBG (~14 min)</option>
+            </select>
+          </label>
+          <label>Lobby Size
+            <select id="optLobby">
+              <option value="20">20 Fighters</option>
+              <option value="36" selected>36 Fighters</option>
+              <option value="60">60 Fighters</option>
+            </select>
+          </label>
+          <label>Bot Difficulty
+            <select id="optDiff">
+              <option value="easy">CASUAL</option>
+              <option value="normal" selected>STANDARD</option>
+              <option value="hard">VETERAN</option>
+            </select>
+          </label>
+          <label>Time of Day
+            <select id="optTime">
+              <option value="noon">Noon Desert</option>
+              <option value="golden" selected>Golden Hour</option>
+              <option value="dusk">Dusk</option>
+              <option value="overcast">Overcast</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="actions-row">
+          <button id="deployBtn" class="primary" type="button" disabled>LOADING ENGINE…</button>
+          <button id="restartBtn" type="button" hidden>NEW MATCH</button>
+        </div>
+        <p id="errorBox" class="error-box" hidden></p>
+      </div>
+
+      <!-- TAB: MULTIPLAYER -->
+      <div class="tab-body" data-pane="mp" hidden>
+        <div class="mp-grid">
+          <label>Callsign
+            <input id="mpName" type="text" maxlength="16" placeholder="OPERATOR">
+          </label>
+          <label>Room Code
+            <input id="mpRoom" type="text" maxlength="8" placeholder="AUTO / DUST42">
+          </label>
+        </div>
+        <label class="full-label">Server WebSocket URL
+          <input id="mpUrl" type="text" value="wss://wap-antiques.tun.ply.gg/ws">
+        </label>
+        <div class="preset-row">
+          <button type="button" class="mini" data-ws="wss://wap-antiques.tun.ply.gg/ws">playit.gg (WSS)</button>
+          <button type="button" class="mini" data-ws="ws://wap-antiques.tun.ply.gg/ws">playit.gg (WS)</button>
+          <button type="button" class="mini" data-ws="ws://localhost:8080/ws">Localhost</button>
+        </div>
+        <div class="actions-row">
+          <button id="mpConnectBtn" class="primary" type="button">CREATE / JOIN ROOM</button>
+          <button id="mpLeaveBtn" type="button" hidden>LEAVE</button>
+          <button id="mpCopyBtn" type="button" hidden>COPY INVITE</button>
+        </div>
+        <div id="mpStatus" class="mp-status">Not connected. Run <code>start_server.bat</code> &amp; point playit.gg to port <code>8080</code>.</div>
+
+        <div id="mpRoomBox" class="mp-room" hidden>
+          <div class="mp-room-head">
+            <span>ROOM: <strong id="mpRoomCode">-----</strong></span>
+            <span>PING: <strong id="mpPing">--</strong> ms</span>
+          </div>
+          <div class="mp-opts">
+            <label>Mode <select id="mpTeamMode"><option value="solo">Solo vs All</option><option value="squad">Squad (Friends)</option></select></label>
+            <label class="chk"><input id="mpBots" type="checkbox" checked> Bot Backfill</label>
+            <label class="chk"><input id="mpRedZone" type="checkbox" checked> Red Zone</label>
+            <label class="chk"><input id="mpFF" type="checkbox"> Friendly Fire</label>
+          </div>
+          <ul id="mpRoster" class="roster"></ul>
+          <div class="actions-row">
+            <button id="mpReadyBtn" type="button">READY UP</button>
+            <button id="mpStartBtn" class="primary" type="button" hidden>START MATCH (HOST)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: SETTINGS -->
+      <div class="tab-body settings-scroll" data-pane="settings" hidden>
+        <div class="set-group">
+          <h3>AUDIO</h3>
+          <label class="srow"><span>Master Volume</span><input id="sMaster" type="range" min="0" max="1" step="0.05"></label>
+          <label class="srow"><span>Gunshots &amp; SFX</span><input id="sSfx" type="range" min="0" max="1" step="0.05"></label>
+          <label class="srow"><span>Ambience &amp; Wind</span><input id="sAmb" type="range" min="0" max="1" step="0.05"></label>
+          <label class="srow"><span>Vehicle Audio</span><input id="sVeh" type="range" min="0" max="1" step="0.05"></label>
+          <label class="srow"><span>3D Spatial Panning</span><input id="sSpatial" type="checkbox"></label>
+        </div>
+        <div class="set-group">
+          <h3>CONTROLS &amp; CAMERA</h3>
+          <label class="srow"><span>Look Sensitivity</span><input id="sSens" type="range" min="0.4" max="2.5" step="0.1"></label>
+          <label class="srow"><span>ADS Multiplier</span><input id="sAds" type="range" min="0.3" max="1.2" step="0.05"></label>
+          <label class="srow"><span>Scope Multiplier</span><input id="sScope" type="range" min="0.15" max="0.8" step="0.05"></label>
+          <label class="srow"><span>Field of View</span><input id="sFov" type="range" min="60" max="100" step="2"></label>
+          <label class="srow"><span>Default Camera</span><select id="sCam"><option value="tpp">3rd Person (TPP)</option><option value="fpp">1st Person (FPP)</option></select></label>
+          <label class="srow"><span>Crouch Mode</span><select id="sCrouch"><option value="toggle">Toggle</option><option value="hold">Hold</option></select></label>
+          <label class="srow"><span>Invert Y-Axis</span><input id="sInvertY" type="checkbox"></label>
+          <label class="srow"><span>Auto-Pickup Supplies</span><input id="sAutoLoot" type="checkbox"></label>
+        </div>
+        <div class="set-group">
+          <h3>GRAPHICS &amp; HUD</h3>
+          <label class="srow"><span>Quality Preset</span><select id="sQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+          <label class="srow"><span>Dynamic Shadows</span><input id="sShadows" type="checkbox"></label>
+          <label class="srow"><span>Drifting Clouds</span><input id="sClouds" type="checkbox"></label>
+          <label class="srow"><span>Dust &amp; Particles</span><input id="sParticles" type="checkbox"></label>
+          <label class="srow"><span>Show FPS Counter</span><input id="sFps" type="checkbox"></label>
+          <label class="srow"><span>Crosshair Style</span><select id="sCrossStyle"><option value="tactical">Tactical</option><option value="classic">Classic</option><option value="dot">Center Dot</option></select></label>
+          <label class="srow"><span>Crosshair Color</span><select id="sCrossColor"><option value="#f1efe5">White</option><option value="#5be3d0">Cyan</option><option value="#ffcf66">Amber</option><option value="#6ff09d">Green</option><option value="#ff5e45">Red</option></select></label>
+          <label class="srow"><span>Damage Numbers</span><input id="sDmgNums" type="checkbox"></label>
+          <label class="srow"><span>Killfeed</span><input id="sFeed" type="checkbox"></label>
+          <label class="srow"><span>Minimap Size</span><select id="sMapSize"><option value="136">Small</option><option value="162">Normal</option><option value="200">Large</option></select></label>
+          <label class="srow"><span>Red Zone Artillery</span><input id="sRedZone" type="checkbox"></label>
+        </div>
+        <div class="actions-row">
+          <button id="resetSettingsBtn" type="button">RESET DEFAULTS</button>
+        </div>
+      </div>
+
+      <!-- TAB: CAREER STATS -->
+      <div class="tab-body" data-pane="stats" hidden>
+        <div class="career-grid">
+          <div><strong id="stMatches">0</strong><span>MATCHES</span></div>
+          <div><strong id="stWins">0</strong><span>WINS</span></div>
+          <div><strong id="stBestPlace">#--</strong><span>BEST PLACE</span></div>
+          <div><strong id="stBestKills">0</strong><span>BEST ELIMS</span></div>
+          <div><strong id="stTotalKills">0</strong><span>TOTAL ELIMS</span></div>
+          <div><strong id="stHeadshots">0</strong><span>HEADSHOTS</span></div>
+          <div><strong id="stDamage">0</strong><span>TOTAL DMG</span></div>
+          <div><strong id="stWinRate">0%</strong><span>WIN RATE</span></div>
+        </div>
+      </div>
+
+      <!-- TAB: CONTROLS -->
+      <div class="tab-body" data-pane="keys" hidden>
+        <div class="keys-grid">
+          <div><kbd>W A S D</kbd> Move / Drive</div>
+          <div><kbd>MOUSE</kbd> Look / Wheel zoom</div>
+          <div><kbd>LMB / RMB</kbd> Fire / Aim &amp; 4× Scope</div>
+          <div><kbd>Q / E</kbd> Lean left / right</div>
+          <div><kbd>V</kbd> Toggle TPP / FPP camera</div>
+          <div><kbd>C / CTRL</kbd> Crouch (toggle/hold)</div>
+          <div><kbd>Z</kbd> Prone</div>
+          <div><kbd>SHIFT</kbd> Sprint / Vehicle turbo</div>
+          <div><kbd>1 – 7</kbd> Select weapon / throwable</div>
+          <div><kbd>G / T</kbd> Quick frag / Smoke</div>
+          <div><kbd>F</kbd> Enter-exit vehicle / Horn</div>
+          <div><kbd>H / B</kbd> First Aid / Bandage</div>
+          <div><kbd>J / K</kbd> Energy Drink / Painkiller</div>
+          <div><kbd>R</kbd> Reload</div>
+          <div><kbd>M</kbd> Full Tactical Map (click ping)</div>
+          <div><kbd>TAB</kbd> Inventory &amp; Gear</div>
+          <div><kbd>ENTER</kbd> Chat (Multiplayer)</div>
+          <div><kbd>P / ESC</kbd> Pause</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- In-Match HUD -->
+  <div id="hud" hidden>
+    <div class="top-left">
+      <div class="match-strip">
+        <div class="mstat"><span>ALIVE</span><strong id="alive" class="digits">36</strong></div>
+        <div class="mstat"><span>ELIMS</span><strong id="kills" class="digits">0</strong></div>
+        <div class="mstat"><span>PHASE</span><strong id="phaseTxt" class="digits">1</strong></div>
+        <div class="mstat"><span>TIME</span><strong id="clock" class="digits">0:00</strong></div>
+      </div>
+      <div id="squadList" class="squad-list" hidden></div>
+    </div>
+
+    <div class="top-center">
+      <div id="compass">
+        <span id="compassHeading">N · 000°</span>
+        <span id="poiLabel">DESERT</span>
+        <span id="zoneDist">NEXT 0m</span>
+      </div>
+      <div id="zoneNotice">ZONE CLOSES IN 0:35</div>
+      <div id="redZoneBanner" hidden>⚠ RED ZONE ARTILLERY — TAKE COVER</div>
+    </div>
+
+    <div class="map-wrap">
+      <canvas id="map"></canvas>
+      <div class="map-caption"><span>[M] MAP</span><span id="zoneRadius">R 225m</span></div>
+    </div>
+
+    <div id="killfeed"></div>
+    <div id="killBanner" class="kill-banner" hidden></div>
+
+    <!-- Reticle, Hitmarker, Damage Arc, Scope -->
+    <div id="reticle"><i class="rt-u"></i><i class="rt-d"></i><i class="rt-l"></i><i class="rt-r"></i><i class="rt-dot"></i></div>
+    <div id="hitmarker" class="hitmarker" hidden></div>
+    <div id="damageArc" hidden></div>
+    <div id="dmgLayer"></div>
+    <div id="scope" hidden><span class="sc-l">KAR98K / 4×</span><span id="scopeRange">0 m</span></div>
+
+    <!-- Chat Box (MP) -->
+    <div id="chatLog" class="chat-log"></div>
+    <input id="chatInput" class="chat-input" type="text" maxlength="140" placeholder="Press Enter to send…" hidden>
+
+    <!-- Airborne Drop Panel -->
+    <section id="dropPanel" hidden>
+      <div class="drop-row"><span id="dropAlt">ALT 80m</span><span id="dropAboard">36 ABOARD</span></div>
+      <div id="dropTitle">CHOOSE YOUR DROP</div>
+      <p id="dropHint">Look around freely. Press SPACE to eject over any POI.</p>
+      <button id="dropBtn" class="primary" type="button">SPACE — JUMP</button>
+      <div class="bar"><i id="dropFill"></i></div>
+    </section>
+
+    <!-- Vehicle Prompt -->
+    <div id="vehiclePrompt" hidden><span id="vehicleHint"></span> <button id="vehicleBtn" class="primary" type="button">[F] DRIVE</button></div>
+
+    <!-- Bottom Left: Vitals + Boost + Gear -->
+    <div class="vitals">
+      <div class="v-head">
+        <span id="stanceBadge">STAND</span>
+        <span id="camBadge">TPP</span>
+        <span id="gearBadge">V1 · H1</span>
+        <strong id="hpText" class="digits">200</strong>
+      </div>
+      <div class="bar hp"><i id="hpBar"></i></div>
+      <div class="bar shield"><i id="shieldBar"></i></div>
+      <div class="bar boost"><i id="boostBar"></i></div>
+      <div class="bar stamina"><i id="staminaBar"></i></div>
+      <div class="v-foot">
+        <span id="medQuick">[H]×1 [B]×3</span>
+        <span id="boostQuick">[J]×1 [K]×1</span>
+      </div>
+    </div>
+
+    <!-- Bottom Center: Weapon Slots -->
+    <div id="actionBox" hidden><span id="actionText"></span><div class="bar"><i id="actionFill"></i></div></div>
+    <div id="weaponSlots">
+      <button type="button" data-w="0" class="active">1/AKM<small>30</small></button>
+      <button type="button" data-w="1">2/M416<small>30</small></button>
+      <button type="button" data-w="2">3/UMP<small>32</small></button>
+      <button type="button" data-w="3">4/S12K<small>6</small></button>
+      <button type="button" data-w="4">5/KAR98<small>5</small></button>
+      <button type="button" data-w="5">6/FRAG<small>3</small></button>
+      <button type="button" data-w="6">7/SMK<small>2</small></button>
+    </div>
+
+    <!-- Bottom Right: Ammo & Vehicle HUD -->
+    <div id="vehHud" hidden>
+      <div class="vh-top"><span id="vehHpTxt">CHASSIS 100%</span><span>TURBO</span></div>
+      <div class="bar"><i id="vehHpBar"></i></div>
+      <div class="bar boost"><i id="vehBoostBar"></i></div>
+    </div>
+    <div class="ammo-panel">
+      <div id="wName" class="gun-lbl">01 / AKM</div>
+      <div class="ammo-num digits"><span id="wMag">30</span> <span id="wRes">/ 180</span></div>
+      <div id="wHint" class="small">[R] RELOAD · [Q/E] LEAN · [V] CAM</div>
+    </div>
+  </div>
+
+  <!-- Full Tactical Map Overlay [M] -->
+  <div id="bigMapOverlay" class="overlay" hidden>
+    <div class="overlay-card map-card">
+      <div class="ov-head"><span>TACTICAL MAP — CLICK TO PING WAYPOINT</span><button id="closeMapBtn" type="button">[M] CLOSE</button></div>
+      <canvas id="bigMapCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Inventory & Gear Overlay [TAB] -->
+  <div id="invOverlay" class="overlay" hidden>
+    <div class="overlay-card inv-card">
+      <div class="ov-head"><span>INVENTORY &amp; MEDICAL</span><button id="closeInvBtn" type="button">[TAB] CLOSE</button></div>
+      <div id="invBody" class="inv-grid">
+        <div class="inv-slot"><span>ARMOR VEST</span><strong id="invVest">LV.1</strong></div>
+        <div class="inv-slot"><span>HELMET</span><strong id="invHelmet">LV.1</strong></div>
+        <button class="inv-use" type="button" data-use="med"><span>FIRST AID (+80 HP)</span><strong id="invMeds">1</strong></button>
+        <button class="inv-use" type="button" data-use="band"><span>BANDAGE (+28 HP)</span><strong id="invBandages">3</strong></button>
+        <button class="inv-use" type="button" data-use="drink"><span>ENERGY DRINK (+35 BOOST)</span><strong id="invDrinks">1</strong></button>
+        <button class="inv-use" type="button" data-use="pain"><span>PAINKILLER (+60 BOOST)</span><strong id="invPains">1</strong></button>
+        <div class="inv-slot"><span>FRAG GRENADES [G]</span><strong id="invFrags">3</strong></div>
+        <div class="inv-slot"><span>SMOKE GRENADES [T]</span><strong id="invSmokes">2</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hurt"></div>
+  <div id="healFlash"></div>
+  <div id="toast" role="status" hidden></div>
+</main>
+<script>
+if (location.protocol === 'file:') {
+  var e = document.getElementById('errorBox');
+  if (e) { e.hidden = false; e.textContent = 'Opened as a local file:// — browsers block ES modules without HTTP. Double-click start_server.bat and open http://localhost:8080 (or https://wap-antiques.tun.ply.gg).'; }
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
