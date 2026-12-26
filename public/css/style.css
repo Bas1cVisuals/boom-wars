@@ -406,45 +406,46 @@ button.danger:hover{background:rgba(255,90,58,.2)}
   .brand-name{font-size:13px;letter-spacing:1.8px}
   .brand-sub,#netBadge{display:none}
   .top-actions button{padding:5px 8px;font-size:9px}
-  #menu{inset:40px 0 0;padding:8px 14px;align-items:flex-start}
-  .panel{padding:12px 14px;width:min(480px,56vw);max-height:calc(100vh - 54px);overflow:auto}
-  .panel h1{font-size:24px}
-  .intro{font-size:11px;margin-bottom:8px}
+  #menu{inset:40px 0 0;padding:8px 14px;align-items:flex-start;justify-content:flex-start}
+  .panel{padding:10px 12px;width:min(450px,54vw);max-height:calc(100vh - 52px);overflow:auto}
+  .panel h1{font-size:22px}
+  .intro{font-size:10.5px;margin-bottom:6px}
   .tabs{font-size:9px}
   .tab{padding:6px 3px;font-size:9px}
-  .settings-scroll,.store-pane{max-height:calc(100vh - 155px)}
+  .settings-scroll,.store-pane{max-height:calc(100vh - 150px)}
   #hud,#touchHud,#hurt,#healFlash,.overlay{inset:40px 0 0}
   .top-left{left:10px;top:6px;gap:4px}
-  .mstat{min-width:44px;padding:3px 6px}
+  .mstat{min-width:42px;padding:3px 6px}
   .mstat span{font-size:6.5px}
   .mstat strong{font-size:13px}
-  .top-center{top:6px;gap:3px}
+  .top-center{left:50%;right:auto;top:6px;transform:translateX(-50%);align-items:center;gap:3px;max-width:46vw}
   #compass{padding:3px 10px;font-size:9px;gap:8px}
   #zoneNotice{padding:2px 8px;font-size:8.5px}
   .map-wrap{right:10px;top:6px}
   .map-caption{font-size:7.5px;padding:2px 4px}
   #killfeed{right:10px;top:120px;font-size:8px}
-  .perf-badge{left:10px;top:52px;font-size:7.5px;padding:2px 6px}
+  .perf-badge{left:10px;top:86px;font-size:7.5px;padding:2px 6px}
   .vitals{left:10px;bottom:8px;width:155px;padding:6px 8px}
   .v-head{font-size:8px;margin-bottom:3px}
   .v-head strong{font-size:12px}
   .v-foot{font-size:7px;margin-top:3px}
-  .ammo-panel{right:10px;bottom:8px;min-width:128px;padding:5px 8px}
+  .ammo-panel{right:10px;bottom:8px;min-width:118px;width:auto;max-width:150px;padding:5px 8px}
   .ammo-num{font-size:20px}
   #wRes{font-size:11px}
   .small{display:none}
-  #weaponSlots{left:50%;bottom:8px;transform:translateX(-50%)}
-  #weaponSlots button{min-width:40px;padding:5px 3px;font-size:7px}
+  #weaponSlots{left:50%;right:auto;bottom:8px;transform:translateX(-50%)}
+  #weaponSlots button{min-width:38px;padding:5px 3px;font-size:7px}
   #dropPanel{bottom:54px;padding:7px 12px;width:min(340px,62vw)}
   #dropTitle{font-size:14px}
   #dropHint{display:none}
   #dropBtn{padding:7px;margin-bottom:4px;font-size:11px}
-  #touchJoy{left:22px;bottom:76px;width:104px;height:104px}
-  .touch-top-row{left:10px;top:86px;gap:4px}
+  #touchJoy{left:22px;bottom:84px;width:104px;height:104px}
+  .touch-top-row{left:10px;top:114px;gap:4px}
   .touch-top-row button{padding:5px 7px;font-size:9px}
-  .touch-actions{right:12px;bottom:70px;transform:scale(.82);transform-origin:right bottom}
+  .touch-actions{right:12px;bottom:76px;transform:scale(.82);transform-origin:right bottom}
   .death-card{padding:14px 18px;max-width:460px}
   .death-card h2{font-size:26px}
   .death-stats{padding:8px 0;margin-bottom:8px}
   .overlay-card{max-height:calc(100vh - 54px);padding:10px}
+  .privacy-banner{left:auto;right:10px;bottom:8px;transform:none;width:min(420px,46vw);padding:8px 10px;font-size:9.5px}
 }
