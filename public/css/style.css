@@ -30,7 +30,7 @@ code{background:#22352d;padding:1px 4px;font:10px "Courier New",monospace;color:
 #world canvas{display:block;width:100%;height:100%;outline:none;cursor:crosshair}
 
 .hw-badge{font:10px/1.4 "Courier New",monospace;color:var(--teal);background:#162721;border-left:2px solid var(--teal);padding:6px 8px;margin-bottom:8px;word-break:break-word}
-.perf-badge{position:fixed;left:18px;top:62px;z-index:9;background:rgba(12,20,17,.86);border:1px solid var(--line);padding:4px 8px;font:9.5px "Courier New",monospace;color:var(--teal);pointer-events:none}
+.perf-badge{position:fixed;left:18px;top:128px;z-index:9;background:rgba(12,20,17,.86);border:1px solid var(--line);padding:4px 8px;font:9.5px "Courier New",monospace;color:var(--teal);pointer-events:none}
 .map-tools{display:flex;align-items:center;gap:6px}
 .map-tools span{font:10px "Courier New",monospace;color:var(--paper);min-width:34px;text-align:center}
 .inv-cap{margin-bottom:10px;padding:7px 10px;background:#16251f;border:1px solid var(--line)}
@@ -300,6 +300,6 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
   #touchJoy{left:12px;bottom:148px;width:104px;height:104px}
   .touch-top-row{left:8px;top:128px}
   .touch-actions{right:8px;bottom:148px;transform:scale(.92);transform-origin:right bottom}
-  .perf-badge{left:8px;top:98px;font-size:8px}
+  .perf-badge{left:8px;top:156px;font-size:8px}
   .inv-weapons{grid-template-columns:1fr}
 }
