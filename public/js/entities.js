@@ -29,14 +29,14 @@ export function makeAvatar(T, world, parent, isPlayer, index, remoteTeam = false
   const visor = world.box('#24382f', 0, 1.98, -0.244, 0.41, 0.16, 0.05, root, false, false);
   const helmet = world.box('#3b4e43', 0, 2.13, 0, 0.52, 0.24, 0.52, root, false, true);
   helmet.visible = false;
-  world.box(isPlayer ? '#f1efe5' : remoteTeam ? '#5be3d0' : '#ffac78', 0, 1.66, -0.04, 0.62, 0.11, 0.49, root, false, false);
+  const belt = world.box(isPlayer ? '#f1efe5' : remoteTeam ? '#5be3d0' : '#ffac78', 0, 1.66, -0.04, 0.62, 0.11, 0.49, root, false, false);
   const left = world.box('#455747', -0.22, 0.43, 0, 0.27, 0.85, 0.31, root);
   const right = world.box('#455747', 0.22, 0.43, 0, 0.27, 0.85, 0.31, root);
   const armL = world.box(cloth, -0.49, 1.28, -0.12, 0.24, 0.68, 0.25, root);
   const armR = world.box(cloth, 0.49, 1.31, -0.18, 0.24, 0.62, 0.25, root);
   armL.rotation.x = -0.45;
   armR.rotation.x = -0.65;
-  world.box('#899074', 0, 1.26, 0.32, 0.58, 0.61, 0.21, root);
+  const pack = world.box('#899074', 0, 1.26, 0.32, 0.58, 0.61, 0.21, root);
 
   const gun = new T.Group();
   gun.position.set(0.34, 1.35, -0.54);
@@ -61,7 +61,38 @@ export function makeAvatar(T, world, parent, isPlayer, index, remoteTeam = false
   const hpbar = world.box(remoteTeam ? '#5be3d0' : '#ffac78', 0, 0, 0.025, 1.12, 0.06, 0.025, bar, false, false);
   bar.visible = false;
 
-  return { root, torso, vest, head, visor, helmet, left, right, armL, armR, gun, receiver, barrel, stock, mag, fore, scope, bomb, muzzle, bar, hpbar };
+  return { root, torso, vest, head, visor, helmet, belt, left, right, armL, armR, pack, gun, receiver, barrel, stock, mag, fore, scope, bomb, muzzle, bar, hpbar };
+}
+
+export function applyCosmetics(world, model, chute, outfit, weaponSkin, chuteSkin) {
+  if (model && outfit) {
+    const cm = world.material(outfit.cloth);
+    const pm = world.material(outfit.pants);
+    model.torso.material = cm;
+    model.armL.material = cm;
+    model.armR.material = cm;
+    model.left.material = pm;
+    model.right.material = pm;
+    if (model.belt) model.belt.material = world.material(outfit.accent);
+  }
+  if (model && weaponSkin) {
+    const bm = world.material(weaponSkin.body);
+    const sm = world.material(weaponSkin.stock);
+    model.receiver.material = bm;
+    model.barrel.material = bm;
+    model.mag.material = bm;
+    model.stock.material = sm;
+    model.fore.material = sm;
+  }
+  if (chute && chuteSkin && chute.children) {
+    let idx = 0;
+    for (const c of chute.children) {
+      if (c.isMesh) {
+        c.material = world.material(idx % 2 === 0 ? chuteSkin.a : chuteSkin.b);
+        idx++;
+      }
+    }
+  }
 }
 
 export function applyWeaponVisual(model, weaponId) {

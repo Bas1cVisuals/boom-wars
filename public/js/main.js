@@ -4,12 +4,13 @@ import { loadSettings, saveSettings, resetSettings, loadCareer, saveCareer } fro
 import { SoundEngine } from './audio.js';
 import { World } from './world.js';
 import { Physics } from './physics.js';
-import { createEntity, makeChute, makeVehicle, createLootItem, applyWeaponVisual, applyGearVisual, computeCarryWeight, backpackCap, effectiveMagSize } from './entities.js';
+import { createEntity, makeChute, makeVehicle, createLootItem, applyWeaponVisual, applyGearVisual, applyCosmetics, computeCarryWeight, backpackCap, effectiveMagSize } from './entities.js';
 import { updateBots } from './ai.js';
 import { NetClient, detectDefaultServerUrl } from './net.js';
 import { HudManager, formatTime } from './hud.js';
 import { detectHardware, resolveQualityProfile, AdaptiveScaler } from './hardware.js';
 import { TouchController, GamepadController } from './controls.js';
+import { STORE_CATALOG, loadEconomy, saveEconomy, getStoreItem, getEquippedOutfit, getEquippedWeaponSkin, getEquippedChute, calcMatchReward } from './store.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (n, a, b) => (n < a ? a : n > b ? b : n);
@@ -54,6 +55,12 @@ const dom = {
   invDrinks: $('invDrinks'), invPains: $('invPains'), invFrags: $('invFrags'), invSmokes: $('invSmokes'),
   invWeapons: $('invWeapons'), invNearby: $('invNearby'),
   touchHud: $('touchHud'), hwSummary: $('hwSummary'), perfBadge: $('perfBadge'), glLostBanner: $('glLostBanner'),
+  splashOverlay: $('splashOverlay'), fadeScreen: $('fadeScreen'),
+  coinsBadge: $('coinsBadge'), storeCoins: $('storeCoins'), storeGrid: $('storeGrid'),
+  deathOverlay: $('deathOverlay'), deathEyebrow: $('deathEyebrow'), deathTitle: $('deathTitle'), deathKiller: $('deathKiller'),
+  dPlace: $('dPlace'), dKills: $('dKills'), dDmg: $('dDmg'), dTime: $('dTime'), dCoins: $('dCoins'),
+  deathCountdown: $('deathCountdown'), deathFill: $('deathFill'),
+  deathPlayBtn: $('deathPlayBtn'), deathLobbyBtn: $('deathLobbyBtn'), deathStayBtn: $('deathStayBtn'),
   gameShell: $('gameShell')
 };
 const slotBtns = Array.from(dom.weaponSlots.children);
@@ -61,6 +68,7 @@ const slotCnts = slotBtns.map(b => b.querySelector('small'));
 
 const settings = loadSettings();
 const career = loadCareer();
+const economy = loadEconomy();
 const sound = new SoundEngine(settings);
 const hud = new HudManager(dom);
 
@@ -215,7 +223,34 @@ let kills = 0, damageDealt = 0, headshots = 0, shotsFired = 0, shotsHit = 0, dis
 let footDistance = 0, footRouteBudget = 2, netStateTimer = 0, hudTick = 0;
 let toastUntil = 0, bannerUntil = 0, lockPending = false, lockCooldownUntil = 0, mousePoint = null, fpsFrames = 0, fpsTimer = 0;
 let activePace = settings.pace, activeLobbySize = settings.lobbySize, activeRedZone = settings.redZone;
+let lastKillerName = 'BLUE ZONE', lastKillerWeapon = '';
+let deathAutoLeft = 0, deathAutoPaused = false, lockFallbackTimer = null;
 const keys = new Set();
+
+function updateTouchLeanUI() {
+  if (!dom.touchHud || !dom.touchHud.querySelectorAll) return;
+  const bl = dom.touchHud.querySelector('[data-tact="leanL"]');
+  const br = dom.touchHud.querySelector('[data-tact="leanR"]');
+  if (bl && bl.classList) bl.classList.toggle('active', leanDir === -1);
+  if (br && br.classList) br.classList.toggle('active', leanDir === 1);
+}
+function clearInputs() {
+  keys.clear();
+  firing = aiming = aimToggle = false;
+  touchCtrl.firing = false;
+  leanDir = 0;
+  if (player) player.lean = 0;
+  updateTouchLeanUI();
+}
+function softFadeTo(fn) {
+  if (!dom.fadeScreen || !dom.fadeScreen.classList) { fn(); return; }
+  dom.fadeScreen.classList.add('show');
+  setTimeout(() => {
+    try { fn(); } finally {
+      setTimeout(() => dom.fadeScreen.classList.remove('show'), 80);
+    }
+  }, 420);
+}
 
 function toast(text, sec = 3) {
   hud.setText(dom.toast, text); dom.toast.hidden = false; toastUntil = performance.now() + sec * 1000;
@@ -506,18 +541,23 @@ function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true,
   reloadRemaining = useRemaining = shootCooldown = 0; useKind = null;
   weapons = WEAPON_DEFS.map(w => ({ ...w, ammo: w.size, reserve: w.startReserve }));
 
-  // 8 vehicles around the larger island
+  // 12 vehicles distributed across the 320m open world & new POIs
   const vSpawns = [
-    [-8, 68, 0], [8, 36, Math.PI], [8, -76, Math.PI], [-8, -42, 0],
-    [-82, 4, Math.PI / 2], [86, -4, -Math.PI / 2], [-18, -118, Math.PI / 2], [72, 68, -Math.PI / 4]
+    [-8, 72, 0], [8, 38, Math.PI], [8, -82, Math.PI], [-8, -46, 0],
+    [-88, 4, Math.PI / 2], [92, -4, -Math.PI / 2], [-22, -142, Math.PI / 2], [86, 78, -Math.PI / 4],
+    [138, -124, Math.PI], [-16, 178, 0], [-192, 16, Math.PI / 2], [198, 164, -Math.PI / 2]
   ];
   for (let i = 0; i < vSpawns.length; i++) {
     vehicles.push(makeVehicle(T, world, dynamic, vSpawns[i][0], vSpawns[i][1], vSpawns[i][2], i));
   }
 
-  // Player
-  player = createEntity(T, world, dynamic, true, 0, new T.Vector3(0, 80, 210), rand, settings.callsign || 'YOU', false, 1);
+  // Player + equipped cosmetics & starter perks from Store
+  player = createEntity(T, world, dynamic, true, 0, new T.Vector3(0, 80, 295), rand, settings.callsign || 'YOU', false, 1);
   makeChute(T, world, dynamic, player);
+  applyCosmetics(world, player.model, player.chute, getEquippedOutfit(economy), getEquippedWeaponSkin(economy), getEquippedChute(economy));
+  if (economy.owned.includes('perk_med')) player.medkits += 1;
+  if (economy.owned.includes('perk_boost')) { player.drinks += 1; player.painkillers += 1; }
+  if (economy.owned.includes('perk_gren')) { weapons[5].ammo += 1; weapons[6].ammo += 1; }
 
   // Remote friends in multiplayer
   let humanCount = 1;
@@ -552,15 +592,19 @@ function startMatchLocal(matchSeed, ztx, ztz, roster = null, botBackfill = true,
     loot.push(createLootItem(T, world, dynamic, lid++, new T.Vector3(h.x - 1.2, 0.05, h.z + 1.0), lootPool[Math.floor(rand() * lootPool.length)], rand() * 6));
     loot.push(createLootItem(T, world, dynamic, lid++, new T.Vector3(h.x + 1.3, 0.05, h.z - 1.2), lootPool[Math.floor(rand() * (lootPool.length - 1))], rand() * 6));
   }
-  for (let i = 0; i < 52; i++) {
-    loot.push(createLootItem(T, world, dynamic, lid++, freeSpot(14, 180), lootPool[i % lootPool.length], rand() * 6));
+  for (let i = 0; i < 68; i++) {
+    loot.push(createLootItem(T, world, dynamic, lid++, freeSpot(16, 265), lootPool[i % lootPool.length], rand() * 6));
   }
 
-  // Insertion flight
-  aircraft.position.set(0, 82, 215); aircraft.visible = true;
+  // Insertion flight across the bigger 320m island
+  aircraft.position.set(0, 86, 295); aircraft.visible = true;
   player.airState = 'plane'; player.model.root.visible = false;
   for (const b of bots) { b.airState = 'plane'; b.model.root.visible = false; }
   yaw = 0.2; pitch = -0.34; cameraBoom = 22;
+  lastKillerName = 'BLUE ZONE'; lastKillerWeapon = '';
+  if (lobbyStage) lobbyStage.visible = false;
+  if (dom.deathOverlay) dom.deathOverlay.hidden = true;
+  clearInputs();
 
   state = 'playing';
   dom.errorBox.hidden = true;
@@ -629,7 +673,9 @@ function applyDamage(e, amount, source, zoneDamage = false, weaponTag = '', isHe
   if (!e.isPlayer) {
     loot.push(createLootItem(T, world, dynamic, loot.length + 1000, e.pos, rand() < 0.5 ? 'ammo' : rand() < 0.78 ? 'medkit' : 'drink', rand() * 6));
   } else {
-    if (multiplayer) net.sendElim(source ? source.remoteId : null, source ? source.name : 'BLUE ZONE', weaponTag);
+    lastKillerName = source ? source.name : 'BLUE ZONE';
+    lastKillerWeapon = weaponTag || '';
+    if (multiplayer) net.sendElim(source ? source.remoteId : null, lastKillerName, lastKillerWeapon);
     finishMatch(false);
   }
 }
@@ -690,9 +736,13 @@ function playerShoot() {
   addPing(player.pos.x, player.pos.z, '#f1efe5');
 
   const eyeY = player.stance === 'prone' ? 0.6 : player.stance === 'crouch' ? 1.15 : 1.55;
-  const ox = player.pos.x + Math.cos(yaw) * leanDir * 0.45;
-  const oy = player.pos.y + eyeY;
-  const oz = player.pos.z - Math.sin(yaw) * leanDir * 0.45;
+  const cx = player.pos.x, oy = player.pos.y + eyeY, cz = player.pos.z;
+  const rdx = Math.cos(yaw), rdz = -Math.sin(yaw);
+  const desiredLean = leanDir * 0.45;
+  const leanWall = leanDir !== 0 ? Math.max(0.05, physics.raycastWorld(cx, oy, cz, rdx * Math.sign(desiredLean), 0, rdz * Math.sign(desiredLean), Math.abs(desiredLean) + 0.16, null, true, false) - 0.16) : 0;
+  const effLean = leanDir !== 0 ? Math.sign(desiredLean) * Math.min(Math.abs(desiredLean), leanWall) : 0;
+  const ox = cx + rdx * effLean;
+  const oz = cz + rdz * effLean;
 
   _euler.set(pitch, yaw, 0, 'YXZ');
   const aimDir = _v2.set(0, 0, -1).applyEuler(_euler).normalize();
@@ -891,11 +941,20 @@ function updateCamera(immediate, dt) {
 
   const targetEye = player.stance === 'prone' ? 0.58 : player.stance === 'crouch' ? 1.16 : 1.68;
   camEyeCur = immediate ? targetEye : lerp(camEyeCur, targetEye, 1 - Math.exp(-dt * 13));
-  camLeanCur = lerp(camLeanCur, airborne ? 0 : leanDir * 0.55, 1 - Math.exp(-dt * 12));
+  const right = _v1.set(1, 0, 0).applyAxisAngle(up, yaw);
+
+  // Safe peek/lean raycast from un-leaned torso center so camera never clips inside walls!
+  const desiredCamLean = airborne ? 0 : leanDir * 0.55;
+  let safeLean = desiredCamLean;
+  if (!aboard && !airborne && Math.abs(desiredCamLean) > 0.02) {
+    const ld = Math.sign(desiredCamLean);
+    const maxL = Math.max(0, physics.raycastWorld(player.pos.x, player.pos.y + camEyeCur, player.pos.z, right.x * ld, 0, right.z * ld, Math.abs(desiredCamLean) + 0.24, null, true, false) - 0.24);
+    safeLean = ld * Math.min(Math.abs(desiredCamLean), maxL);
+  }
+  camLeanCur = lerp(camLeanCur, safeLean, 1 - Math.exp(-dt * 14));
 
   camera.rotation.set(clamp(pitch + kickPitch, -1.3, 1.05), yaw, -camLeanCur * 0.16, 'YXZ');
   const dir = _v0.set(0, 0, -1).applyEuler(camera.rotation);
-  const right = _v1.set(1, 0, 0).applyAxisAngle(up, yaw);
 
   const px = (aboard ? aircraft.position.x : player.pos.x) + right.x * camLeanCur;
   const py = aboard ? aircraft.position.y : player.pos.y + camEyeCur;
@@ -1031,8 +1090,8 @@ function handleQuickAction(act) {
   else if (act === 'use') { if (drivenVehicle) { sound.event('horn', drivenVehicle.pos, player.pos, yaw); if (Math.abs(drivenVehicle.speed) < 2) useVehicle(); } else useVehicle(); }
   else if (act === 'crouch' && !drivenVehicle) { crouchToggled = false; player.stance = player.stance === 'crouch' ? 'stand' : 'crouch'; }
   else if (act === 'prone' && !drivenVehicle) { player.stance = player.stance === 'prone' ? 'stand' : 'prone'; crouchToggled = player.stance === 'prone'; }
-  else if (act === 'leanL') { leanDir = leanDir === -1 ? 0 : -1; }
-  else if (act === 'leanR') { leanDir = leanDir === 1 ? 0 : 1; }
+  else if (act === 'leanL') { leanDir = leanDir === -1 ? 0 : -1; updateTouchLeanUI(); }
+  else if (act === 'leanR') { leanDir = leanDir === 1 ? 0 : 1; updateTouchLeanUI(); }
   else if (act === 'nextW') switchWeapon((weaponIndex + 1) % weapons.length);
   else if (act === 'jump') {
     if (insertion) dom.dropBtn.click();
@@ -1046,10 +1105,10 @@ function simulation(dt) {
 
   // Plane flight
   if (aircraft.visible) {
-    flightTime += dt; aircraft.position.z = 215 - flightTime * 16;
-    if (player.airState === 'plane') { player.pos.copy(aircraft.position); player.pos.y -= 1.8; if (flightTime >= 22) { player.airState = 'fall'; player.model.root.visible = true; sound.event('jump'); } }
+    flightTime += dt; aircraft.position.z = 295 - flightTime * 19;
+    if (player.airState === 'plane') { player.pos.copy(aircraft.position); player.pos.y -= 1.8; if (flightTime >= 30) { player.airState = 'fall'; player.model.root.visible = true; sound.event('jump'); } }
     for (const b of bots) { if (b.airState === 'plane') { b.pos.copy(aircraft.position); b.pos.y -= 1.8; if (flightTime >= b.jumpAt) { b.airState = 'fall'; b.model.root.visible = true; } } }
-    if (flightTime > 38) aircraft.visible = false;
+    if (flightTime > 46) aircraft.visible = false;
   }
 
   // Movement input (Keyboard + Touch thumbstick + Gamepad!)
@@ -1485,27 +1544,62 @@ function updateHUD() {
 
 function finishMatch(won) {
   if (state !== 'playing') return;
-  state = 'ended'; releaseLock(); sound.applyMix(false);
+  state = 'ended'; releaseLock(); clearInputs(); sound.applyMix(false);
   touchCtrl.setVisible(false);
-  dom.menu.hidden = false; dom.hud.hidden = true; dom.pauseBtn.hidden = true;
+  dom.hud.hidden = true; dom.pauseBtn.hidden = true;
   dom.bigMapOverlay.hidden = true; dom.invOverlay.hidden = true;
   let aliveOthers = 0; for (const b of bots) if (b.alive) aliveOthers++;
   for (const r of remotePlayers.values()) if (r.alive && r.team !== player.team) aliveOthers++;
   const place = won ? 1 : aliveOthers + 1;
-  dom.menuEyebrow.textContent = won ? 'WINNER WINNER / VICTORY' : 'ELIMINATED / DEBRIEF';
-  dom.menuTitle.textContent = won ? 'LAST ONE\nSTANDING.' : 'BACK TO\nTHE LOBBY.';
+  const reward = calcMatchReward(won, place, kills, headshots, elapsed);
+  economy.coins += reward; saveEconomy(economy); refreshCoinsUI();
+
   dom.resPlace.textContent = `#${place}`; dom.resKills.textContent = kills; dom.resTime.textContent = formatTime(elapsed);
   dom.resDmg.textContent = Math.round(damageDealt); dom.resHS.textContent = headshots;
   dom.resAcc.textContent = `${shotsFired > 0 ? Math.round(shotsHit / shotsFired * 100) : 0}%`;
   dom.resDist.textContent = `${Math.round(distanceTraveled)}m`;
-  dom.debriefCard.hidden = false; dom.restartBtn.hidden = true; dom.deployBtn.textContent = 'DROP IN AGAIN';
   career.matches++; if (won) career.wins++; career.bestKills = Math.max(career.bestKills, kills);
   career.totalKills += kills; career.headshots += headshots; career.totalDamage += Math.round(damageDealt);
   career.bestPlace = Math.min(career.bestPlace || 60, place);
   saveCareer(career); refreshCareerUI();
+
+  if (dom.deathOverlay) {
+    dom.deathOverlay.hidden = false;
+    if (dom.deathOverlay.classList) dom.deathOverlay.classList.toggle('victory', !!won);
+    dom.deathEyebrow.textContent = won ? 'WINNER WINNER / CHICKEN DINNER' : 'MATCH COMPLETE';
+    dom.deathTitle.textContent = won ? 'VICTORY!' : 'ELIMINATED';
+    dom.deathKiller.innerHTML = won ? 'LAST SURVIVOR STANDING' : `BY <strong>${lastKillerName}</strong>${lastKillerWeapon ? ` [${lastKillerWeapon}]` : ''}`;
+    dom.dPlace.textContent = `#${place}`;
+    dom.dKills.textContent = kills;
+    dom.dDmg.textContent = Math.round(damageDealt);
+    dom.dTime.textContent = formatTime(elapsed);
+    dom.dCoins.textContent = `+${reward}`;
+    dom.menu.hidden = true;
+    deathAutoLeft = 6.0;
+    deathAutoPaused = false;
+    if (dom.deathStayBtn) dom.deathStayBtn.textContent = 'VIEW';
+    if (dom.deathFill) dom.deathFill.style.width = '100%';
+    if (dom.deathCountdown) dom.deathCountdown.textContent = 'Returning to lobby in 6s…';
+  } else {
+    returnToLobby(true);
+  }
+}
+function returnToLobby(showDebrief = false) {
+  state = 'lobby'; releaseLock(); clearInputs(); sound.applyMix(false);
+  touchCtrl.setVisible(false);
+  if (dom.deathOverlay) dom.deathOverlay.hidden = true;
+  dom.menu.hidden = false; dom.hud.hidden = true; dom.pauseBtn.hidden = true;
+  dom.bigMapOverlay.hidden = true; dom.invOverlay.hidden = true;
+  dom.menuEyebrow.textContent = 'BOOM WARS v3.0 / LOBBY SHOWCASE';
+  dom.menuTitle.textContent = 'SURVIVE THE\nOUTPOST.';
+  dom.debriefCard.hidden = !showDebrief;
+  dom.restartBtn.hidden = true;
+  dom.deployBtn.textContent = 'DEPLOY TO OUTPOST';
+  if (lobbyStage) lobbyStage.visible = true;
+  refreshShowcaseCosmetics();
 }
 function pauseGame() {
-  if (state !== 'playing') return; state = 'paused'; releaseLock(); sound.applyMix(false); touchCtrl.setVisible(false);
+  if (state !== 'playing') return; state = 'paused'; releaseLock(); clearInputs(); sound.applyMix(false); touchCtrl.setVisible(false);
   dom.menu.hidden = false; dom.hud.hidden = true; dom.pauseBtn.hidden = true;
   dom.menuEyebrow.textContent = 'TIMEOUT / PAUSED'; dom.menuTitle.textContent = 'TAKE A\nBREATHER.';
   dom.deployBtn.textContent = 'RESUME MATCH'; dom.restartBtn.hidden = false;
@@ -1518,13 +1612,19 @@ function resumeGame() {
 }
 function tryLock(force = false) {
   if (state !== 'playing' || lockPending || document.pointerLockElement === renderer.domElement) return;
+  if (hw && hw.isTouch) return;
   if (!force && performance.now() < lockCooldownUntil) return;
   if (!dom.bigMapOverlay.hidden || !dom.invOverlay.hidden) return;
   try {
     lockPending = true;
+    if (lockFallbackTimer) clearTimeout(lockFallbackTimer);
+    lockFallbackTimer = setTimeout(() => { lockPending = false; }, 700);
     const r = renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
-    if (r && r.then) r.then(() => { lockPending = false; }).catch(() => { lockPending = false; lockCooldownUntil = performance.now() + 1200; });
-  } catch (_) { lockPending = false; lockCooldownUntil = performance.now() + 1200; }
+    if (r && r.then) {
+      r.then(() => { lockPending = false; if (lockFallbackTimer) clearTimeout(lockFallbackTimer); })
+       .catch(() => { lockPending = false; if (lockFallbackTimer) clearTimeout(lockFallbackTimer); lockCooldownUntil = performance.now() + 900; });
+    }
+  } catch (_) { lockPending = false; lockCooldownUntil = performance.now() + 900; }
 }
 function releaseLock() { if (document.pointerLockElement === renderer.domElement && document.exitPointerLock) document.exitPointerLock(); }
 
@@ -1765,12 +1865,116 @@ window.addEventListener('mousemove', e => {
 });
 renderer.domElement.addEventListener('wheel', e => { if (state === 'playing') { e.preventDefault(); cameraDistance = clamp(cameraDistance + Math.sign(e.deltaY) * 0.7, 3, 14); } }, { passive: false });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('pointerlockchange', () => { lockPending = false; if (document.pointerLockElement !== renderer.domElement) { firing = aiming = false; } });
+document.addEventListener('pointerlockchange', () => {
+  lockPending = false;
+  if (lockFallbackTimer) { clearTimeout(lockFallbackTimer); lockFallbackTimer = null; }
+  if (document.pointerLockElement !== renderer.domElement) { firing = aiming = false; leanDir = 0; updateTouchLeanUI(); }
+});
+window.addEventListener('blur', () => { if (state === 'playing') clearInputs(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') clearInputs(); });
 window.addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-// Build initial lobby backdrop
+// Splash Logo Intro dismissal
+if (dom.splashOverlay) {
+  let splashDone = false;
+  const hideSplash = () => {
+    if (splashDone) return;
+    splashDone = true;
+    if (dom.splashOverlay.classList) dom.splashOverlay.classList.add('done');
+    setTimeout(() => { dom.splashOverlay.hidden = true; }, 600);
+  };
+  setTimeout(hideSplash, 2200);
+  dom.splashOverlay.addEventListener('click', hideSplash);
+  window.addEventListener('keydown', hideSplash, { once: true });
+}
+
+// Death UI buttons
+if (dom.deathLobbyBtn) dom.deathLobbyBtn.addEventListener('click', () => softFadeTo(() => returnToLobby(true)));
+if (dom.deathPlayBtn) dom.deathPlayBtn.addEventListener('click', () => softFadeTo(() => {
+  multiplayer = false; activePace = settings.pace; activeLobbySize = settings.lobbySize; activeRedZone = settings.redZone;
+  const za = Math.random() * Math.PI * 2, zr = 25 + Math.random() * 90;
+  startMatchLocal((Date.now() & 0xffffffff) || 9182, Math.cos(za) * zr, Math.sin(za) * zr, null, true, false);
+}));
+if (dom.deathStayBtn) dom.deathStayBtn.addEventListener('click', () => {
+  deathAutoPaused = !deathAutoPaused;
+  dom.deathStayBtn.textContent = deathAutoPaused ? 'RESUME' : 'VIEW';
+  if (deathAutoPaused && dom.deathCountdown) dom.deathCountdown.textContent = 'Auto-return paused — click Return to Lobby anytime.';
+});
+
+// Store UI & Economy
+let storeCat = 'all';
+function refreshCoinsUI() {
+  if (dom.coinsBadge) dom.coinsBadge.textContent = `● ${economy.coins}`;
+  if (dom.storeCoins) dom.storeCoins.textContent = `● ${economy.coins} COINS`;
+}
+function renderStore() {
+  refreshCoinsUI();
+  if (!dom.storeGrid) return;
+  dom.storeGrid.replaceChildren();
+  const list = STORE_CATALOG.filter(it => storeCat === 'all' || it.cat === storeCat);
+  for (const it of list) {
+    const owned = economy.owned.includes(it.id);
+    const equipped = economy.equipped[it.cat] === it.id;
+    const card = document.createElement('div');
+    card.className = 'store-card' + (equipped ? ' equipped' : '');
+    const label = it.cat === 'perk' && owned ? 'ACTIVE' : equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY · ● ${it.price}`;
+    const btnCls = it.cat === 'perk' && owned ? 'on' : equipped ? 'on' : owned ? 'equip' : 'buy';
+    card.innerHTML = `<div class="store-top"><span class="store-swatch" style="background:${it.swatch}"></span><div><strong>${it.name}</strong><small>${it.cat.toUpperCase()}</small></div></div><small>${it.desc}</small><button type="button" class="${btnCls}" data-item="${it.id}">${label}</button>`;
+    dom.storeGrid.appendChild(card);
+  }
+}
+document.querySelectorAll('.store-cats button').forEach(b => {
+  b.addEventListener('click', () => {
+    storeCat = b.dataset.cat || 'all';
+    document.querySelectorAll('.store-cats button').forEach(x => x.classList.toggle('active', x === b));
+    renderStore();
+  });
+});
+if (dom.storeGrid) dom.storeGrid.addEventListener('click', e => {
+  const b = e.target.closest('button[data-item]');
+  if (!b) return;
+  const it = getStoreItem(b.dataset.item);
+  if (!it) return;
+  if (!economy.owned.includes(it.id)) {
+    if (economy.coins < it.price) { toast(`Need ${it.price - economy.coins} more coins! Play matches to earn.`, 2); return; }
+    economy.coins -= it.price;
+    economy.owned.push(it.id);
+    sound.event('pickup');
+    toast(`Unlocked ${it.name}!`, 2);
+  }
+  if (it.cat !== 'perk') {
+    economy.equipped[it.cat] = it.id;
+    refreshShowcaseCosmetics();
+    sound.event('ready');
+  }
+  saveEconomy(economy);
+  renderStore();
+});
+renderStore();
+
+// Build initial open world + 3D Lobby Player Showcase
 world.build(4721);
 physics.rebuildNav();
+
+const lobbyStage = new T.Group();
+scene.add(lobbyStage);
+world.mesh(world.geos.cyl, '#2f3d37', 0, 0.08, 0, 3.3, 0.16, 3.3, lobbyStage, false, true);
+world.mesh(world.geos.cyl, '#ffac78', 0, 0.17, 0, 2.7, 0.02, 2.7, lobbyStage, false, false);
+world.mesh(world.geos.cyl, '#23312b', 0, 0.19, 0, 2.52, 0.02, 2.52, lobbyStage, false, true);
+world.box('#c85a3a', -2.4, 0.65, -2.0, 1.3, 1.15, 1.3, lobbyStage, true, true);
+world.box('#f1efe5', -2.4, 0.65, -2.0, 1.35, 0.16, 1.35, lobbyStage, false, false);
+const lobbyHero = createEntity(T, world, lobbyStage, true, 0, new T.Vector3(0, 0.2, 0), rand, 'HERO', false, 1);
+lobbyHero.model.root.rotation.y = Math.PI + 0.25;
+makeChute(T, world, lobbyStage, lobbyHero);
+if (lobbyHero.chute) lobbyHero.chute.visible = false;
+makeVehicle(T, world, lobbyStage, 4.4, -3.2, -0.55, 0);
+function refreshShowcaseCosmetics() {
+  if (!lobbyHero) return;
+  applyCosmetics(world, lobbyHero.model, lobbyHero.chute, getEquippedOutfit(economy), getEquippedWeaponSkin(economy), getEquippedChute(economy));
+  applyGearVisual(world, lobbyHero.model, 2, 2);
+  applyWeaponVisual(lobbyHero.model, 1);
+}
+refreshShowcaseCosmetics();
 
 // Main loop
 let last = performance.now(), acc = 0;
@@ -1791,14 +1995,26 @@ function frame(now) {
   } else {
     acc = 0;
     if (state === 'lobby') {
-      const a = now * 0.000025;
-      camera.position.set(Math.sin(a) * 165, 92, Math.cos(a) * 165);
-      camera.lookAt(0, 0, 0);
-      world.updateAtmosphere(dt, now * 0.001, null, settings.clouds, settings.particles);
+      const t = now * 0.001;
+      lobbyHero.model.root.rotation.y = Math.PI + 0.28 + Math.sin(t * 0.45) * 0.28;
+      lobbyHero.model.gun.position.y = 1.35 + Math.sin(t * 1.8) * 0.015;
+      const isWide = innerWidth > 860;
+      const cx = (isWide ? -1.4 : 0) + Math.sin(t * 0.22) * 0.9;
+      const cy = 2.05 + Math.sin(t * 0.35) * 0.08;
+      const cz = isWide ? 6.2 : 6.9;
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(isWide ? -1.55 : 0, 1.35, 0);
+      world.updateAtmosphere(dt, t, null, settings.clouds, settings.particles);
     } else if (state === 'ended' && player) {
-      const a = now * 0.00006;
-      camera.position.set(player.pos.x + Math.sin(a) * 16, player.pos.y + 10, player.pos.z + Math.cos(a) * 16);
-      camera.lookAt(player.pos.x, player.pos.y + 1, player.pos.z);
+      const a = now * 0.00022;
+      camera.position.set(player.pos.x + Math.sin(a) * 10, player.pos.y + 6.5, player.pos.z + Math.cos(a) * 10);
+      camera.lookAt(player.pos.x, player.pos.y + 0.9, player.pos.z);
+      if (!deathAutoPaused && deathAutoLeft > 0) {
+        deathAutoLeft = Math.max(0, deathAutoLeft - dt);
+        if (dom.deathFill) dom.deathFill.style.width = `${(deathAutoLeft / 6) * 100}%`;
+        if (dom.deathCountdown) dom.deathCountdown.textContent = `Returning to lobby in ${Math.ceil(deathAutoLeft)}s…`;
+        if (deathAutoLeft <= 0) softFadeTo(() => returnToLobby(true));
+      }
     }
   }
 

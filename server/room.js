@@ -2,40 +2,40 @@
 
 const PACE_CONFIG = {
   blitz: {
-    label: 'BLITZ (~4m)',
+    label: 'BLITZ (~5m)',
     phases: [
-      { wait: 18, shrink: 38, radius: 145 },
-      { wait: 16, shrink: 36, radius: 92 },
-      { wait: 14, shrink: 32, radius: 48 },
-      { wait: 12, shrink: 28, radius: 18 },
+      { wait: 18, shrink: 40, radius: 210 },
+      { wait: 16, shrink: 38, radius: 132 },
+      { wait: 14, shrink: 34, radius: 70 },
+      { wait: 12, shrink: 28, radius: 24 },
       { wait: 10, shrink: 22, radius: 0 }
     ]
   },
   standard: {
-    label: 'STANDARD (~8m)',
+    label: 'STANDARD (~9m)',
     phases: [
-      { wait: 35, shrink: 55, radius: 155 },
-      { wait: 28, shrink: 52, radius: 105 },
-      { wait: 24, shrink: 46, radius: 64 },
-      { wait: 20, shrink: 40, radius: 34 },
-      { wait: 18, shrink: 34, radius: 14 },
+      { wait: 35, shrink: 58, radius: 220 },
+      { wait: 30, shrink: 54, radius: 148 },
+      { wait: 25, shrink: 48, radius: 92 },
+      { wait: 20, shrink: 42, radius: 48 },
+      { wait: 18, shrink: 34, radius: 18 },
       { wait: 14, shrink: 26, radius: 0 }
     ]
   },
   full: {
-    label: 'FULL (~14m)',
+    label: 'FULL (~15m)',
     phases: [
-      { wait: 65, shrink: 85, radius: 160 },
-      { wait: 50, shrink: 75, radius: 112 },
-      { wait: 42, shrink: 68, radius: 70 },
-      { wait: 35, shrink: 58, radius: 38 },
-      { wait: 28, shrink: 48, radius: 16 },
+      { wait: 65, shrink: 90, radius: 228 },
+      { wait: 52, shrink: 80, radius: 156 },
+      { wait: 44, shrink: 70, radius: 96 },
+      { wait: 36, shrink: 60, radius: 52 },
+      { wait: 28, shrink: 48, radius: 20 },
       { wait: 22, shrink: 36, radius: 0 }
     ]
   }
 };
 
-const START_RADIUS = 225;
+const START_RADIUS = 320;
 
 function lerp(a, b, t) { return a + (b - a) * t; }
 

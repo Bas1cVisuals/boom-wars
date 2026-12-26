@@ -1,62 +1,66 @@
 // Shared constants, weapons, POIs, match paces, and defaults for Boom Wars: Tactical BR.
 
-export const WORLD_RADIUS = 225;
-export const ISLAND_LIMIT = 216;
-export const GRID_MIN = -240;
-export const GRID_MAX = 240;
+export const WORLD_RADIUS = 320;
+export const ISLAND_LIMIT = 308;
+export const GRID_MIN = -336;
+export const GRID_MAX = 336;
 export const CELL_SIZE = 16;
-export const GRID_N = 30;
+export const GRID_N = 42;
 export const BODY_HEIGHT = 2.18;
 export const BODY_RADIUS = 0.42;
-export const NAV_N = 149;
-export const NAV_STEP = 3;
-export const CAR_N = 57;
-export const CAR_STEP = 8;
+export const NAV_N = 161;
+export const NAV_STEP = 4;
+export const CAR_N = 65;
+export const CAR_STEP = 10;
 export const FIXED_DT = 1 / 60;
 
 export const DEFAULT_PLAYIT_HOST = 'wap-antiques.tun.ply.gg';
 
 export const POIS = [
-  { name: 'TOWNSHIP', x: -58, z: -48, r: 44 },
-  { name: 'COMPOUND', x: 56, z: -46, r: 42 },
+  { name: 'TOWNSHIP', x: -64, z: -52, r: 46 },
+  { name: 'COMPOUND', x: 60, z: -50, r: 44 },
   { name: 'CROSSROADS', x: 0, z: 0, r: 30 },
-  { name: 'AIRFIELD', x: 0, z: -135, r: 48 },
-  { name: 'OASIS', x: -92, z: 76, r: 42 },
-  { name: 'DOCKS', x: 96, z: 82, r: 44 },
-  { name: 'RADIO HILL', x: -138, z: -56, r: 30 },
-  { name: 'OUTPOST', x: 138, z: -26, r: 32 }
+  { name: 'AIRFIELD', x: -12, z: -158, r: 54 },
+  { name: 'MILITARY BASE', x: 145, z: -150, r: 58 },
+  { name: 'OASIS', x: -108, z: 86, r: 44 },
+  { name: 'DOCKS', x: 112, z: 96, r: 46 },
+  { name: 'RADIO HILL', x: -158, z: -66, r: 34 },
+  { name: 'OUTPOST', x: 162, z: -26, r: 36 },
+  { name: 'SOLAR FARM', x: -14, z: 205, r: 56 },
+  { name: 'CANYON CAMP', x: -222, z: 18, r: 48 },
+  { name: 'LIGHTHOUSE', x: 222, z: 186, r: 38 }
 ];
 
 export const PACE_CONFIG = {
   blitz: {
-    label: 'BLITZ (~4m)',
+    label: 'BLITZ (~5m)',
     phases: [
-      { wait: 18, shrink: 38, radius: 145 },
-      { wait: 16, shrink: 36, radius: 92 },
-      { wait: 14, shrink: 32, radius: 48 },
-      { wait: 12, shrink: 28, radius: 18 },
+      { wait: 18, shrink: 40, radius: 210 },
+      { wait: 16, shrink: 38, radius: 132 },
+      { wait: 14, shrink: 34, radius: 70 },
+      { wait: 12, shrink: 28, radius: 24 },
       { wait: 10, shrink: 22, radius: 0 }
     ]
   },
   standard: {
-    label: 'STANDARD (~8m)',
+    label: 'STANDARD (~9m)',
     phases: [
-      { wait: 35, shrink: 55, radius: 155 },
-      { wait: 28, shrink: 52, radius: 105 },
-      { wait: 24, shrink: 46, radius: 64 },
-      { wait: 20, shrink: 40, radius: 34 },
-      { wait: 18, shrink: 34, radius: 14 },
+      { wait: 35, shrink: 58, radius: 220 },
+      { wait: 30, shrink: 54, radius: 148 },
+      { wait: 25, shrink: 48, radius: 92 },
+      { wait: 20, shrink: 42, radius: 48 },
+      { wait: 18, shrink: 34, radius: 18 },
       { wait: 14, shrink: 26, radius: 0 }
     ]
   },
   full: {
-    label: 'FULL (~14m)',
+    label: 'FULL (~15m)',
     phases: [
-      { wait: 65, shrink: 85, radius: 160 },
-      { wait: 50, shrink: 75, radius: 112 },
-      { wait: 42, shrink: 68, radius: 70 },
-      { wait: 35, shrink: 58, radius: 38 },
-      { wait: 28, shrink: 48, radius: 16 },
+      { wait: 65, shrink: 90, radius: 228 },
+      { wait: 52, shrink: 80, radius: 156 },
+      { wait: 44, shrink: 70, radius: 96 },
+      { wait: 36, shrink: 60, radius: 52 },
+      { wait: 28, shrink: 48, radius: 20 },
       { wait: 22, shrink: 36, radius: 0 }
     ]
   }

@@ -81,9 +81,73 @@ code{background:#22352d;padding:1px 4px;font:10px "Courier New",monospace;color:
 .badge{font:9px "Courier New",monospace;padding:5px 8px;border:1px solid var(--line);color:var(--muted);letter-spacing:1px}
 .badge.online{border-color:var(--teal);color:var(--teal)}
 
-/* Menu / Tabs */
-#menu{position:absolute;z-index:7;inset:56px 0 0;display:flex;align-items:center;padding:20px;overflow:auto;pointer-events:none}
-.panel{pointer-events:auto;width:min(580px,100%);background:rgba(16,27,23,.95);border:1px solid var(--line);border-left:3px solid var(--accent);padding:20px 24px;box-shadow:0 22px 60px rgba(0,0,0,.48)}
+/* Animated Startup Logo Splash */
+#splashOverlay{position:fixed;inset:0;z-index:99;background:radial-gradient(circle at center,#1d3028 0%,#0b1310 72%);display:grid;place-items:center;overflow:hidden;cursor:pointer;transition:opacity .55s ease,visibility .55s ease}
+#splashOverlay.done{opacity:0;visibility:hidden;pointer-events:none}
+.splash-blast{position:absolute;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,172,120,.55) 0%,rgba(255,102,48,.18) 45%,transparent 72%);animation:splashPulse 1.4s ease-out forwards}
+.splash-ring{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid rgba(91,227,208,.75);animation:splashRing 1.3s ease-out forwards}
+.splash-core{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px}
+.splash-logo{width:118px;height:118px;border-radius:24px;border:2px solid rgba(255,172,120,.8);box-shadow:0 0 48px rgba(255,140,68,.55),0 18px 48px rgba(0,0,0,.6);animation:splashPop .85s cubic-bezier(.16,1,.3,1) forwards}
+.splash-title{margin:8px 0 0;font-size:clamp(38px,7vw,62px);font-weight:900;letter-spacing:5px;line-height:1;color:var(--paper);text-shadow:0 4px 24px rgba(255,130,50,.45);animation:splashRise .8s ease .18s both}
+.splash-title span{color:var(--accent)}
+.splash-sub{margin:0;font:11px "Courier New",monospace;letter-spacing:2.4px;color:var(--teal);animation:splashRise .8s ease .32s both}
+.splash-bar{width:min(260px,68vw);height:3px;background:rgba(241,239,229,.16);margin-top:12px;overflow:hidden;border-radius:2px}
+.splash-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--teal));animation:splashLoad 2.1s ease-out forwards}
+.splash-skip{font:9px "Courier New",monospace;letter-spacing:1.4px;color:rgba(241,239,229,.55);margin-top:8px}
+@keyframes splashPop{0%{transform:scale(.4) rotate(-8deg);opacity:0}60%{transform:scale(1.08) rotate(1deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes splashRing{0%{transform:scale(.6);opacity:.9}100%{transform:scale(5.2);opacity:0}}
+@keyframes splashPulse{0%{transform:scale(.3);opacity:1}100%{transform:scale(3.6);opacity:0}}
+@keyframes splashRise{0%{transform:translateY(16px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes splashLoad{0%{width:0%}100%{width:100%}}
+
+/* Soft Fade Transition Screen */
+#fadeScreen{position:fixed;inset:0;z-index:40;background:#0b120f;opacity:0;pointer-events:none;transition:opacity .45s ease}
+#fadeScreen.show{opacity:1;pointer-events:auto}
+
+.badge.coins{border-color:#e8b94c;color:#ffd978;font-weight:800}
+
+/* Store UI */
+.store-pane{max-height:54vh;overflow:auto;padding-right:4px}
+.store-head{display:flex;justify-content:space-between;align-items:center;font:10.5px "Courier New",monospace;color:var(--teal);letter-spacing:1.2px;margin-bottom:8px}
+.store-head strong{color:#ffd978}
+.store-cats{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.store-cats .mini.active{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:800}
+.store-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.store-card{display:flex;flex-direction:column;gap:6px;padding:9px 10px;background:#162620;border:1px solid var(--line);border-radius:3px}
+.store-card.equipped{border-color:var(--teal);background:#162e2b}
+.store-top{display:flex;align-items:center;gap:8px}
+.store-swatch{width:24px;height:24px;border-radius:5px;border:1px solid rgba(255,255,255,.35);flex-shrink:0}
+.store-card strong{font-size:12px;display:block}
+.store-card small{font:9.5px/1.35 "Courier New",monospace;color:var(--muted);display:block}
+.store-card button{padding:6px 8px;font:900 9.5px "Courier New",monospace;margin-top:auto}
+.store-card button.buy{background:#e8b94c;border-color:#e8b94c;color:var(--ink)}
+.store-card button.equip{border-color:var(--accent);color:var(--accent)}
+.store-card button.on{background:var(--teal);border-color:var(--teal);color:var(--ink)}
+.store-note{margin:10px 0 0;font:9.5px/1.4 "Courier New",monospace;color:var(--muted)}
+
+/* Dedicated Death / Victory UI */
+#deathOverlay{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:18px;background:rgba(8,12,11,.42);backdrop-filter:blur(2px)}
+.death-vignette{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 35%,rgba(140,24,18,.58) 100%);pointer-events:none}
+#deathOverlay.victory .death-vignette{background:radial-gradient(circle at center,transparent 35%,rgba(218,165,48,.48) 100%)}
+.death-card{position:relative;width:min(520px,96vw);background:rgba(14,22,19,.94);border:1px solid var(--line);border-top:3px solid var(--crit);padding:24px 26px;text-align:center;box-shadow:0 24px 68px rgba(0,0,0,.65);animation:splashRise .45s ease both}
+#deathOverlay.victory .death-card{border-top-color:#ffd066}
+.death-card h2{margin:4px 0 6px;font-size:clamp(30px,6vw,44px);font-weight:900;letter-spacing:3px;color:var(--crit)}
+#deathOverlay.victory .death-card h2{color:#ffd066}
+.death-killer{font:11px "Courier New",monospace;color:var(--muted);letter-spacing:1.2px;margin-bottom:16px}
+.death-killer strong{color:var(--paper)}
+.death-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
+.death-stats strong{display:block;font-size:19px;color:var(--paper)}
+.death-stats span{font:8.5px "Courier New",monospace;color:var(--muted);letter-spacing:1px}
+.death-stats .coin-cell strong{color:#ffd978}
+.death-return{margin-bottom:14px;text-align:left;font:10px "Courier New",monospace;color:var(--muted)}
+.death-return .bar{margin:5px 0 0}
+.death-return .bar i{background:var(--accent)}
+
+.touch-top-row button.active{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+
+/* Game Menu positioned nicely on desktop so 3D Lobby Showcase operator stays visible on right! */
+#menu{position:absolute;z-index:7;inset:56px 0 0;display:flex;align-items:center;justify-content:flex-start;padding:20px 28px;overflow:auto;pointer-events:none}
+.panel{pointer-events:auto;width:min(540px,100%);background:rgba(14,23,20,.88);border:1px solid var(--line);border-left:3px solid var(--accent);padding:18px 22px;box-shadow:0 22px 60px rgba(0,0,0,.52);backdrop-filter:blur(6px)}
 .panel-head{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
 .eyebrow{margin:0;color:var(--teal);font:10px "Courier New",monospace;letter-spacing:1.6px}
 .panel h1{margin:4px 0 0;font-size:clamp(30px,4vw,46px);font-weight:900;line-height:.95;letter-spacing:-2px}
@@ -262,7 +326,9 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
   #menu{inset:48px 0 0;padding:10px;align-items:flex-start}
   .panel{padding:14px 14px}
   #hud{inset:48px 0 0;overflow:hidden}
-  .opt-grid,.mp-grid,.keys-grid,.inv-grid,.career-grid{grid-template-columns:1fr 1fr}
+  .opt-grid,.mp-grid,.keys-grid,.inv-grid,.career-grid,.store-grid{grid-template-columns:1fr 1fr}
+  .death-stats{grid-template-columns:repeat(3,1fr)}
+  #menu{justify-content:center;padding:10px}
   .top-left{left:8px;top:8px;gap:4px}
   .mstat{min-width:40px;padding:4px 6px}
   .mstat span{font-size:7px}

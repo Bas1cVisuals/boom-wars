@@ -138,7 +138,7 @@ export class World {
   _buildAtmosphere() {
     const T = this.T;
     if (T.BackSide !== undefined) {
-      const geo = new T.SphereGeometry(540, 24, 14);
+      const geo = new T.SphereGeometry(760, 24, 14);
       const mat = new T.MeshBasicMaterial({ color: '#b9cbc4', side: T.BackSide, fog: false });
       this.skyMesh = new T.Mesh(geo, mat);
       this.atmosphere.add(this.skyMesh);
@@ -271,6 +271,9 @@ export class World {
       const blink = Math.sin(aiTime * 4.5) > 0.35;
       this.beaconMesh.material = this.material(blink ? '#ff4a2e' : '#5e231a');
     }
+    if (this.lighthouseBeacon) {
+      this.lighthouseBeacon.rotation.y += dt * 1.9;
+    }
     if (this.textures.water && this.textures.water.offset) {
       this.textures.water.offset.x = (this.textures.water.offset.x + dt * 0.015) % 1;
       this.textures.water.offset.y = (this.textures.water.offset.y + dt * 0.008) % 1;
@@ -329,35 +332,76 @@ export class World {
     const wallOpts = this.textures.wall ? { tag: 'wall', map: this.textures.wall, bump: this.textures.wallBump, bumpScale: 0.08, rough: 0.85, metal: 0.02 } : null;
     const metalOpts = this.textures.metal ? { tag: 'metal', map: this.textures.metal, bump: this.textures.metalBump, bumpScale: 0.1, rough: 0.42, metal: 0.62 } : null;
 
-    // Ocean & island
-    this.waterMesh = this.mesh(this.geos.cyl, '#5f8786', 0, -2.6, 0, 520, 2, 520, this.group, false, false, waterOpts);
-    const islandGeo = new this.T.CylinderGeometry(WORLD_RADIUS + 8, WORLD_RADIUS + 18, 3.2, 56);
+    // Ocean & expanded 320m island
+    this.waterMesh = this.mesh(this.geos.cyl, '#5f8786', 0, -2.6, 0, 740, 2, 740, this.group, false, false, waterOpts);
+    const islandGeo = new this.T.CylinderGeometry(WORLD_RADIUS + 10, WORLD_RADIUS + 24, 3.2, 64);
     this.ownedGeos.push(islandGeo);
     const island = new this.T.Mesh(islandGeo, this.material('#b5ba95', sandOpts));
     island.position.y = -1.62; island.receiveShadow = true; this.group.add(island);
-    this.mesh(this.geos.cyl, '#c0b58d', 0, -0.2, 0, 200, 0.32, 200, this.group, false, true, sandOpts);
+    this.mesh(this.geos.cyl, '#c0b58d', 0, -0.2, 0, 290, 0.32, 290, this.group, false, true, sandOpts);
 
     // Oasis lush patch & shallow water pond
-    this.mesh(this.geos.cyl, '#7d9264', -92, 0.015, 76, 36, 0.03, 32, this.group, false, true, grassOpts);
-    this.mesh(this.geos.cyl, '#5e9694', -92, 0.04, 76, 13, 0.02, 11, this.group, false, false, waterOpts);
+    this.mesh(this.geos.cyl, '#7d9264', -108, 0.015, 86, 40, 0.03, 36, this.group, false, true, grassOpts);
+    this.mesh(this.geos.cyl, '#5e9694', -108, 0.04, 86, 15, 0.02, 13, this.group, false, false, waterOpts);
 
-    // Main cross-island highway network
-    this.box('#787366', 0, 0.01, 0, 14, 0.025, 390, this.group, false, true, roadOpts);
-    this.box('#787366', 0, 0.012, 0, 390, 0.025, 13, this.group, false, true, roadOpts);
-    for (let z = -180; z <= 180; z += 14) {
-      if (Math.abs(z) > 10) this.box('#e6d4a3', 0, 0.032, z, 0.22, 0.02, 4.2, this.group, false, false);
+    // Expanded cross-island highway network
+    this.box('#787366', 0, 0.01, 0, 14, 0.025, 560, this.group, false, true, roadOpts);
+    this.box('#787366', 0, 0.012, 0, 560, 0.025, 13, this.group, false, true, roadOpts);
+    for (let z = -266; z <= 266; z += 16) {
+      if (Math.abs(z) > 10) this.box('#e6d4a3', 0, 0.032, z, 0.22, 0.02, 4.5, this.group, false, false);
     }
-    for (let x = -180; x <= 180; x += 14) {
-      if (Math.abs(x) > 10) this.box('#e6d4a3', x, 0.034, 0, 4.2, 0.02, 0.22, this.group, false, false);
+    for (let x = -266; x <= 266; x += 16) {
+      if (Math.abs(x) > 10) this.box('#e6d4a3', x, 0.034, 0, 4.5, 0.02, 0.22, this.group, false, false);
     }
 
     // AIRFIELD runway (North)
-    this.box('#555852', 0, 0.015, -135, 110, 0.03, 22, this.group, false, true, roadOpts);
-    for (let x = -46; x <= 46; x += 12) this.box('#f0ece0', x, 0.038, -135, 5, 0.02, 0.6, this.group, false, false);
-    // Airfield hangar (open front & back for driving/fighting through)
-    this.solidAt('#52645a', -28, 3.2, -162, 1.2, 6.4, 18, true, metalOpts);
-    this.solidAt('#52645a', -8, 3.2, -162, 1.2, 6.4, 18, true, metalOpts);
-    this.solidAt('#43534b', -18, 6.5, -162, 22, 0.6, 18.8, true, metalOpts);
+    this.box('#555852', -12, 0.015, -158, 120, 0.03, 24, this.group, false, true, roadOpts);
+    for (let x = -60; x <= 38; x += 12) this.box('#f0ece0', x, 0.038, -158, 5, 0.02, 0.6, this.group, false, false);
+    // Airfield hangar (open front & back)
+    this.solidAt('#52645a', -40, 3.2, -186, 1.2, 6.4, 20, true, metalOpts);
+    this.solidAt('#52645a', -18, 3.2, -186, 1.2, 6.4, 20, true, metalOpts);
+    this.solidAt('#43534b', -29, 6.5, -186, 24, 0.6, 20.8, true, metalOpts);
+
+    // MILITARY BASE (Far North-East)
+    this.box('#5e6258', 145, 0.015, -150, 96, 0.03, 86, this.group, false, true, roadOpts);
+    this.solidAt('#4b5d50', 120, 3.4, -172, 1.4, 6.8, 22, true, metalOpts);
+    this.solidAt('#4b5d50', 142, 3.4, -172, 1.4, 6.8, 22, true, metalOpts);
+    this.solidAt('#3b4a40', 131, 6.9, -172, 24, 0.6, 22.8, true, metalOpts);
+    this.solid('#6d7463', 172, -162, 14, 4.4, 10, true, wallOpts);
+    this.solid('#556051', 124, -124, 12, 3.2, 6, true, metalOpts);
+    this.solid('#6d7463', 172, -128, 7, 8.2, 7, true, wallOpts); // Military watchtower
+
+    // SOLAR FARM (Far South)
+    this.box('#6b6e62', -14, 0.014, 205, 110, 0.025, 76, this.group, false, true, roadOpts);
+    for (let row = -1; row <= 1; row++) {
+      for (let col = -2; col <= 2; col++) {
+        const px = -14 + col * 18, pz = 205 + row * 19;
+        this.solid('#4b534c', px, pz, 1.0, 1.6, 1.0, true, metalOpts);
+        const pnl = this.box('#214563', px, 1.9, pz, 11, 0.16, 4.6, this.group, true, true, { tag: 'solar', rough: 0.2, metal: 0.72 });
+        pnl.rotation.x = 0.28;
+      }
+    }
+
+    // CANYON CAMP (Far West)
+    this.solid('#7b6d54', -246, 8, 12, 12, 18, true);
+    this.solid('#8d7c60', -242, 42, 16, 9, 14, true);
+    this.solid('#5d745a', -218, 22, 7, 3.0, 9, true, metalOpts);
+    this.solid('#b58d58', -208, 6, 6, 2.8, 7, true, wallOpts);
+    this.mesh(this.geos.cyl, '#d9d4c4', -226, 5.2, 42, 2.6, 0.5, 2.6, this.group, false, true);
+
+    // LIGHTHOUSE (Far South-East coastal cliff)
+    this.mesh(this.geos.cyl, '#7d7a6c', 222, 2.2, 186, 13, 4.4, 13, this.group, true, true);
+    this.mesh(this.geos.cyl, '#f0ede4', 222, 9.5, 186, 3.0, 11, 3.0, this.group, true, true);
+    this.mesh(this.geos.cyl, '#c84b36', 222, 17, 186, 2.5, 4.2, 2.5, this.group, true, true);
+    this.mesh(this.geos.cyl, '#f0ede4', 222, 21.5, 186, 2.2, 4.8, 2.2, this.group, true, true);
+    this.mesh(this.geos.cyl, '#2f3d37', 222, 25.5, 186, 2.4, 2.2, 2.4, this.group, false, false);
+    const lhGroup = new this.T.Group();
+    lhGroup.position.set(222, 24.4, 186);
+    const beamMat = new this.T.MeshBasicMaterial({ color: '#ffe69a', transparent: true, opacity: 0.24, depthWrite: false });
+    const b1 = new this.T.Mesh(this.geos.cone, beamMat); b1.rotation.z = Math.PI / 2; b1.position.x = 18; b1.scale.set(3.2, 34, 3.2); lhGroup.add(b1);
+    const b2 = new this.T.Mesh(this.geos.cone, beamMat); b2.rotation.z = -Math.PI / 2; b2.position.x = -18; b2.scale.set(3.2, 34, 3.2); lhGroup.add(b2);
+    this.group.add(lhGroup);
+    this.lighthouseBeacon = lhGroup;
 
     // Build house helper (two real doorways + two open windows + parapet roof + interior cover)
     const buildHouse = (x, z, w, h, d, index) => {
@@ -453,20 +497,22 @@ export class World {
     // Build grid temporarily for tree/rock clearance checks
     this._rebuildGrid();
 
-    // Trees with gentle canopy sway
-    const treeCount = 110;
+    // Trees with gentle canopy sway (scaled for 320m open world)
+    const treeCount = 155;
     for (let i = 0; i < treeCount; i++) {
       const a = rand() * Math.PI * 2;
-      const r = between(38, ISLAND_LIMIT - 12);
+      const r = between(42, ISLAND_LIMIT - 16);
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (Math.abs(x) < 13 || Math.abs(z) < 13) continue;
-      if (Math.abs(x) < 62 && z < -118 && z > -176) continue; // keep airfield clear
+      if (Math.abs(x + 12) < 66 && z < -138 && z > -202) continue; // airfield clear
+      if (x > 92 && x < 200 && z < -102 && z > -198) continue;     // military base clear
+      if (x > -72 && x < 44 && z > 162 && z < 248) continue;       // solar farm clear
       if (!this._tempFree(x, z, 3.2)) continue;
-      const h = between(4.5, 9.5);
+      const h = between(4.5, 9.8);
       this.registerSolid(this.mesh(this.geos.cyl, '#7d7056', x, h * 0.32, z, 0.32, h * 0.64, 0.32));
       const foliage = new this.T.Group();
       foliage.position.set(x, h * 0.62, z);
-      const oasis = Math.hypot(x + 92, z - 76) < 38;
+      const oasis = Math.hypot(x + 108, z - 86) < 42;
       this.mesh(this.geos.cone, oasis ? '#4f7a4b' : i % 2 ? '#597254' : '#6e815a', 0, h * 0.22, 0, 2.2, h * 0.78, 2.2, foliage);
       this.mesh(this.geos.cone, oasis ? '#6fa062' : '#8a9a6e', 0, h * 0.52, 0, 1.5, h * 0.45, 1.5, foliage);
       this.group.add(foliage);
@@ -474,24 +520,26 @@ export class World {
     }
 
     // Boulders
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 68; i++) {
       const a = rand() * Math.PI * 2;
-      const r = between(28, ISLAND_LIMIT - 14);
+      const r = between(30, ISLAND_LIMIT - 16);
       const x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (Math.abs(x) < 13 || Math.abs(z) < 13) continue;
-      if (Math.abs(x) < 62 && z < -118 && z > -176) continue;
+      if (Math.abs(x + 12) < 66 && z < -138 && z > -202) continue;
+      if (x > 92 && x < 200 && z < -102 && z > -198) continue;
+      if (x > -72 && x < 44 && z > 162 && z < 248) continue;
       if (!this._tempFree(x, z, 2.2)) continue;
-      const sz = between(1.2, 3.1);
+      const sz = between(1.2, 3.4);
       const m = this.mesh(this.geos.sphere, '#96967a', x, sz * 0.58, z, sz, sz * 0.8, sz * 0.9);
       m.rotation.y = rand() * 5;
       this.registerSolid(m);
     }
 
     // Distant perimeter mountain ring
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2;
-      const d = 310 + (i % 3) * 35;
-      this.mesh(this.geos.cone, i % 2 ? '#8f9d87' : '#a6ae94', Math.sin(a) * d, 14, Math.cos(a) * d, between(28, 52), between(42, 78), between(28, 52), this.group, false, false);
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const d = 415 + (i % 3) * 45;
+      this.mesh(this.geos.cone, i % 2 ? '#8f9d87' : '#a6ae94', Math.sin(a) * d, 18, Math.cos(a) * d, between(34, 62), between(52, 92), between(34, 62), this.group, false, false);
     }
 
     this._rebuildGrid();

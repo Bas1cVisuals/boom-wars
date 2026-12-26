@@ -79,13 +79,17 @@ export class HudManager {
     ctx.fillStyle = '#152421'; ctx.fillRect(0, 0, size, size);
     ctx.fillStyle = '#6f8166'; ctx.beginPath(); ctx.arc(c, c, WORLD_RADIUS * s, 0, Math.PI * 2); ctx.fill();
     // Oasis
-    ctx.fillStyle = '#538a85'; ctx.beginPath(); ctx.arc(c + (-92) * s, c + 76 * s, 14 * s, 0, Math.PI * 2); ctx.fill();
-    // Roads & airfield runway
+    ctx.fillStyle = '#538a85'; ctx.beginPath(); ctx.arc(c + (-108) * s, c + 86 * s, 16 * s, 0, Math.PI * 2); ctx.fill();
+    // Roads & airfield runway + solar farm + military base
     ctx.fillStyle = '#9c967a';
-    ctx.fillRect(c - 7 * s, c - 195 * s, 14 * s, 390 * s);
-    ctx.fillRect(c - 195 * s, c - 6.5 * s, 390 * s, 13 * s);
+    ctx.fillRect(c - 7 * s, c - 280 * s, 14 * s, 560 * s);
+    ctx.fillRect(c - 280 * s, c - 6.5 * s, 560 * s, 13 * s);
     ctx.fillStyle = '#5c5f58';
-    ctx.fillRect(c - 55 * s, c + (-146) * s, 110 * s, 22 * s);
+    ctx.fillRect(c + (-72) * s, c + (-170) * s, 120 * s, 24 * s);
+    ctx.fillStyle = '#2c4f6b';
+    ctx.fillRect(c + (-69) * s, c + 167 * s, 110 * s, 76 * s);
+    ctx.fillStyle = '#4c574d';
+    ctx.fillRect(c + 97 * s, c + (-193) * s, 96 * s, 86 * s);
     // Buildings
     ctx.fillStyle = '#2d4034';
     for (let i = 0; i < world.blockers.length; i++) {
