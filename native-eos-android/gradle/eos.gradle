@@ -1,0 +1,44 @@
+// Drop-in Gradle fragment for linking EOS Android SDK v1.20.1.3 locally into Capacitor.
+// Apply at the bottom of android/app/build.gradle ONLY after running extract_eos_sdk.ps1.
+def eosAar = file("${projectDir}/libs/eossdk-StaticSTDC-release.aar")
+def eosClientId = (findProperty('EOS_CLIENT_ID') ?: System.getenv('EOS_CLIENT_ID') ?: '').toString()
+def eosClientSecret = (findProperty('EOS_CLIENT_SECRET') ?: System.getenv('EOS_CLIENT_SECRET') ?: '').toString()
+
+if (eosAar.exists()) {
+    android {
+        buildFeatures { buildConfig true }
+        defaultConfig {
+            buildConfigField 'String', 'EOS_CLIENT_ID', "\"${eosClientId}\""
+            buildConfigField 'String', 'EOS_CLIENT_SECRET', "\"${eosClientSecret}\""
+            if (eosClientId) {
+                resValue 'string', 'eos_login_protocol_scheme', "eos.${eosClientId.toLowerCase()}"
+            }
+            externalNativeBuild {
+                cmake { arguments '-DANDROID_STL=c++_shared' }
+            }
+        }
+        externalNativeBuild {
+            cmake {
+                path 'src/main/cpp/CMakeLists.txt'
+                version '3.22.1'
+            }
+        }
+        compileOptions {
+            coreLibraryDesugaringEnabled true
+        }
+    }
+
+    dependencies {
+        implementation files(eosAar)
+        coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
+        implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+        implementation 'androidx.browser:browser:1.8.0'
+        implementation 'androidx.webkit:webkit:1.12.1'
+    }
+
+    tasks.register('unpackEosAar', Copy) {
+        from zipTree(eosAar)
+        into file("${buildDir}/unpacked/eossdk-StaticSTDC-release")
+    }
+    tasks.named('preBuild') { dependsOn 'unpackEosAar' }
+}

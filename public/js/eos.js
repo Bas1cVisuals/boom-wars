@@ -76,7 +76,36 @@ export class EosClient {
     this.apiBase = String(baseUrl || '').replace(/\/+$/, '');
   }
 
+  _nativePlugin() {
+    if (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.EosNative) {
+      return window.Capacitor.Plugins.EosNative;
+    }
+    return null;
+  }
+
   async loadConfig() {
+    const nat = this._nativePlugin();
+    if (nat && nat.getStatus) {
+      try {
+        const st = await nat.getStatus();
+        if (st && st.nativeLoaded) {
+          this.config = {
+            ...this.config,
+            configured: !!st.initialized,
+            native: true,
+            productId: st.productId || this.config.productId,
+            sandboxId: st.sandboxId || this.config.sandboxId,
+            deploymentId: st.deploymentId || this.config.deploymentId,
+            reason: st.initialized ? '' : 'Native EOS SDK bundled — rebuild with EOS_CLIENT_ID & EOS_CLIENT_SECRET to activate sign-in.'
+          };
+          if (st.loggedIn) {
+            this._saveSession({ accountId: st.accountId || 'epic-native', displayName: st.displayName || 'EPIC PLAYER', expiresAt: Date.now() + 86400000 });
+          }
+          return this.config;
+        }
+      } catch (_) {}
+    }
+
     if (typeof fetch === 'undefined') return this.config;
     // On static hosts (GitHub Pages / file:// / Capacitor localhost), require apiBase pointing to the Node server.
     const host = (typeof location !== 'undefined' && location.hostname) || '';
@@ -116,6 +145,18 @@ export class EosClient {
   }
 
   async beginLogin() {
+    const nat = this._nativePlugin();
+    if (nat && nat.login && this.config.native && this.config.configured) {
+      const res = await nat.login();
+      if (res && res.accountId) {
+        this._saveSession({
+          accountId: res.accountId,
+          displayName: res.displayName || 'EPIC PLAYER',
+          expiresAt: Date.now() + 86400000
+        });
+      }
+      return this.session;
+    }
     if (!this.isConfigured()) {
       throw new Error(this.config.reason || 'Epic Online Services is not configured on the server yet. Add EOS_* env vars from Epic Developer Portal.');
     }
@@ -183,6 +224,8 @@ export class EosClient {
   }
 
   signOut() {
+    const nat = this._nativePlugin();
+    if (nat && nat.logout) { try { nat.logout(); } catch (_) {} }
     this._saveSession(null);
   }
 }
