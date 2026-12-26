@@ -1,15 +1,16 @@
 // Network-first Service Worker for Boom Wars PWA (fresh updates online, offline solo fallback).
-const CACHE = 'boom-wars-v4.0';
+const CACHE = 'boom-wars-v4.1';
 const CORE = [
   './',
   './index.html',
   './manifest.json',
+  './logo-full.png',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
   './favicon-64.png',
-  './css/style.css?v=4.0',
-  './js/main.js?v=4.0',
+  './css/style.css?v=4.1',
+  './js/main.js?v=4.1',
   './js/config.js',
   './js/settings.js',
   './js/store.js',

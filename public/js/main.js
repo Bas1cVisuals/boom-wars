@@ -1986,6 +1986,7 @@ function frame(now) {
     const info = renderer.info && renderer.info.render ? renderer.info.render : { calls: 0, triangles: 0 };
     dom.perfBadge.textContent = `${scaler.lastFps} FPS · ${scaler.lastMs.toFixed(1)}ms · ${info.calls || 0} calls · ${Math.round((info.triangles || 0) / 1000)}k tris · ${activeProfile.key.toUpperCase()} ${scaler.getScalePct()}%`;
   }
+  if (dom.perfBadge) dom.perfBadge.hidden = !settings.showPerf || state !== 'playing';
   if (fpsTimer >= 0.5) { if (settings.showFps) dom.fpsBadge.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`; fpsFrames = 0; fpsTimer = 0; }
 
   if (state === 'playing') {
