@@ -1922,6 +1922,22 @@ function refreshEosUI() {
     dom.eosLogoutBtn.hidden = true;
   }
 }
+let lastEosToastName = '';
+eos.onChange((sess, err) => {
+  if (err && dom.eosStatus) dom.eosStatus.textContent = err.message || 'EOS login error.';
+  if (sess && sess.displayName && sess.displayName !== lastEosToastName) {
+    lastEosToastName = sess.displayName;
+    settings.callsign = sanitizeCallsign(sess.displayName);
+    dom.mpName.value = settings.callsign;
+    saveSettings(settings);
+    toast(`Signed in with Epic as ${sess.displayName}`, 2.6);
+  }
+  if (!sess) lastEosToastName = '';
+  refreshEosUI();
+});
+const syncEosOnResume = () => { eos.loadConfig().then(() => refreshEosUI()).catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncEosOnResume(); });
+window.addEventListener('focus', syncEosOnResume);
 (async () => {
   try {
     eos.setApiBase(wsUrlToHttpBase(dom.mpUrl.value));
@@ -1936,6 +1952,7 @@ function refreshEosUI() {
   refreshEosUI();
 })();
 if (dom.eosLoginBtn) dom.eosLoginBtn.addEventListener('click', async () => {
+  if (dom.eosStatus) dom.eosStatus.textContent = 'Opening Epic Games sign-in...';
   try {
     const sess = await eos.beginLogin();
     if (sess) {
@@ -1943,7 +1960,6 @@ if (dom.eosLoginBtn) dom.eosLoginBtn.addEventListener('click', async () => {
       dom.mpName.value = settings.callsign;
       saveSettings(settings);
       refreshEosUI();
-      toast(`Signed in with Epic as ${sess.displayName}`, 2.6);
     }
   }
   catch (err) { toast(err.message || 'EOS not configured yet', 3.2); if (dom.eosStatus) dom.eosStatus.textContent = err.message || 'EOS unavailable.'; }

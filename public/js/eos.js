@@ -51,6 +51,76 @@ export class EosClient {
     };
     this.session = this._loadSession();
     this.apiBase = '';
+    this._nativeBound = false;
+    this._pollTimer = null;
+    this._onChange = null;
+  }
+
+  onChange(fn) {
+    this._onChange = typeof fn === 'function' ? fn : null;
+  }
+
+  _emitChange(err) {
+    if (this._onChange) {
+      try { this._onChange(this.session, err || null); } catch (_) {}
+    }
+  }
+
+  _bindNativeEvents(nat) {
+    if (this._nativeBound || !nat || typeof nat.addListener !== 'function') return;
+    this._nativeBound = true;
+    try {
+      nat.addListener('eosLoginResult', (ev) => {
+        this._stopPolling();
+        if (ev && ev.success) {
+          this._saveSession({
+            accountId: ev.accountId || 'epic-native',
+            displayName: ev.displayName || 'EPIC PLAYER',
+            expiresAt: Date.now() + 86400000
+          });
+          this.config.reason = '';
+          this._emitChange(null);
+        } else if (ev && ev.error) {
+          this.config.reason = ev.error;
+          this._emitChange(new Error(ev.error));
+        }
+      });
+    } catch (_) {}
+  }
+
+  _stopPolling() {
+    if (this._pollTimer) {
+      clearInterval(this._pollTimer);
+      this._pollTimer = null;
+    }
+  }
+
+  _startPolling() {
+    this._stopPolling();
+    let ticks = 0;
+    this._pollTimer = setInterval(async () => {
+      ticks++;
+      if (ticks > 240) { this._stopPolling(); return; }
+      const nat = this._nativePlugin();
+      if (!nat || !nat.getStatus) { this._stopPolling(); return; }
+      try {
+        const st = await nat.getStatus();
+        if (st && st.loggedIn) {
+          this._stopPolling();
+          this._saveSession({
+            accountId: st.accountId || 'epic-native',
+            displayName: st.displayName || 'EPIC PLAYER',
+            expiresAt: Date.now() + 86400000
+          });
+          this.config.reason = '';
+          this._emitChange(null);
+        } else if (st && !st.loginInProgress && st.error) {
+          this._stopPolling();
+          this.config.reason = st.error;
+          this._emitChange(new Error(st.error));
+        }
+      } catch (_) {}
+    }, 750);
   }
 
   _loadSession() {
@@ -86,6 +156,7 @@ export class EosClient {
   async loadConfig() {
     const nat = this._nativePlugin();
     if (nat && nat.getStatus) {
+      this._bindNativeEvents(nat);
       try {
         const st = await nat.getStatus();
         if (st && st.nativeLoaded) {
@@ -96,10 +167,13 @@ export class EosClient {
             productId: st.productId || this.config.productId,
             sandboxId: st.sandboxId || this.config.sandboxId,
             deploymentId: st.deploymentId || this.config.deploymentId,
-            reason: st.initialized ? '' : (st.error || 'Native EOS SDK bundled — rebuild with real EOS_CLIENT_ID & EOS_CLIENT_SECRET to activate sign-in.')
+            reason: st.initialized ? (st.error || '') : (st.error || 'Native EOS SDK bundled — rebuild with real EOS_CLIENT_ID & EOS_CLIENT_SECRET to activate sign-in.')
           };
           if (st.loggedIn) {
             this._saveSession({ accountId: st.accountId || 'epic-native', displayName: st.displayName || 'EPIC PLAYER', expiresAt: Date.now() + 86400000 });
+            this._stopPolling();
+          } else if (st.loginInProgress) {
+            this._startPolling();
           }
           return this.config;
         }
@@ -147,15 +221,24 @@ export class EosClient {
   async beginLogin() {
     const nat = this._nativePlugin();
     if (nat && nat.login && this.config.native && this.config.configured) {
-      const res = await nat.login();
-      if (res && res.accountId) {
-        this._saveSession({
-          accountId: res.accountId,
-          displayName: res.displayName || 'EPIC PLAYER',
-          expiresAt: Date.now() + 86400000
-        });
+      this._bindNativeEvents(nat);
+      this._startPolling();
+      try {
+        const res = await nat.login();
+        this._stopPolling();
+        if (res && (res.accountId || res.displayName || res.native)) {
+          this._saveSession({
+            accountId: res.accountId || 'epic-native',
+            displayName: res.displayName || 'EPIC PLAYER',
+            expiresAt: Date.now() + 86400000
+          });
+          this._emitChange(null);
+        }
+        return this.session;
+      } catch (err) {
+        // Keep polling briefly in case login completes via resume/deep-link
+        throw err;
       }
-      return this.session;
     }
     if (!this.isConfigured()) {
       throw new Error(this.config.reason || 'Epic Online Services is not configured on the server yet. Add EOS_* env vars from Epic Developer Portal.');
@@ -224,8 +307,10 @@ export class EosClient {
   }
 
   signOut() {
+    this._stopPolling();
     const nat = this._nativePlugin();
     if (nat && nat.logout) { try { nat.logout(); } catch (_) {} }
     this._saveSession(null);
+    this._emitChange(null);
   }
 }

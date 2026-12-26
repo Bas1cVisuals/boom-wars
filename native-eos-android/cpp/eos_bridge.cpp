@@ -18,8 +18,11 @@ static jobject gPluginObj = nullptr;
 static EOS_HPlatform gPlatform = nullptr;
 static EOS_EpicAccountId gLocalUserId = nullptr;
 static bool gSdkInitialized = false;
+static bool gLoginInProgress = false;
 static std::string gCacheDir;
 static std::string gLastError;
+static std::string gLastDisplayName;
+static std::string gLastAccountId;
 
 static void EOS_CALL onEosLog(const EOS_LogMessage* msg) {
     if (!msg || !msg->Message) return;
@@ -42,20 +45,50 @@ static JNIEnv* getEnv(bool* didAttach) {
     return nullptr;
 }
 
-static std::string fetchDisplayName() {
-    if (!gPlatform || !gLocalUserId) return "";
+static std::string accountIdToString(EOS_EpicAccountId id) {
+    if (!id) return "";
+    char buf[EOS_EPICACCOUNTID_MAX_LENGTH + 1] = {};
+    int32_t len = sizeof(buf);
+    if (EOS_EpicAccountId_ToString(id, buf, &len) == EOS_EResult::EOS_Success) {
+        return std::string(buf);
+    }
+    return "";
+}
+
+static EOS_EpicAccountId resolveLoggedInUser() {
+    if (!gPlatform) return nullptr;
+    EOS_HAuth auth = EOS_Platform_GetAuthInterface(gPlatform);
+    if (!auth) return nullptr;
+    if (gLocalUserId && EOS_Auth_GetLoginStatus(auth, gLocalUserId) == EOS_ELoginStatus::EOS_LS_LoggedIn) {
+        return gLocalUserId;
+    }
+    int32_t count = EOS_Auth_GetLoggedInAccountsCount(auth);
+    for (int32_t i = 0; i < count; i++) {
+        EOS_EpicAccountId candidate = EOS_Auth_GetLoggedInAccountByIndex(auth, i);
+        if (candidate && EOS_Auth_GetLoginStatus(auth, candidate) == EOS_ELoginStatus::EOS_LS_LoggedIn) {
+            gLocalUserId = candidate;
+            return gLocalUserId;
+        }
+    }
+    return nullptr;
+}
+
+static std::string fetchDisplayName(EOS_EpicAccountId id) {
+    if (!gPlatform || !id) return gLastDisplayName;
     EOS_HUserInfo ui = EOS_Platform_GetUserInfoInterface(gPlatform);
+    if (!ui) return gLastDisplayName;
     EOS_UserInfo* info = nullptr;
     EOS_UserInfo_CopyUserInfoOptions opt = {};
     opt.ApiVersion = EOS_USERINFO_COPYUSERINFO_API_LATEST;
-    opt.LocalUserId = gLocalUserId;
-    opt.TargetUserId = gLocalUserId;
+    opt.LocalUserId = id;
+    opt.TargetUserId = id;
     if (EOS_UserInfo_CopyUserInfo(ui, &opt, &info) == EOS_EResult::EOS_Success && info) {
         std::string name = info->DisplayName ? info->DisplayName : "";
         EOS_UserInfo_Release(info);
-        return name;
+        if (!name.empty()) gLastDisplayName = name;
+        return gLastDisplayName;
     }
-    return "";
+    return gLastDisplayName;
 }
 
 static void notifyJava(bool ok, const std::string& displayName, const std::string& accountId, const std::string& err) {
@@ -72,23 +105,53 @@ static void notifyJava(bool ok, const std::string& displayName, const std::strin
         env->DeleteLocalRef(jName);
         env->DeleteLocalRef(jId);
         env->DeleteLocalRef(jErr);
+    } else {
+        LOGE("Failed to find onNativeLoginResult on EosNativePlugin");
     }
     env->DeleteLocalRef(cls);
     if (didAttach && gJvm) gJvm->DetachCurrentThread();
 }
 
-static void EOS_CALL onAuthLogin(const EOS_Auth_LoginCallbackInfo* data) {
+static void EOS_CALL onQueryUserInfo(const EOS_UserInfo_QueryUserInfoCallbackInfo* data) {
     if (!data || !EOS_EResult_IsOperationComplete(data->ResultCode)) return;
     if (data->ResultCode == EOS_EResult::EOS_Success) {
-        gLocalUserId = data->LocalUserId;
-        char idBuf[EOS_EPICACCOUNTID_MAX_LENGTH + 1] = {};
-        int32_t idLen = sizeof(idBuf);
-        EOS_EpicAccountId_ToString(gLocalUserId, idBuf, &idLen);
-        std::string dn = fetchDisplayName();
-        LOGI("EOS login success: %s", dn.c_str());
-        notifyJava(true, dn, std::string(idBuf), "");
+        std::string dn = fetchDisplayName(data->LocalUserId);
+        std::string idStr = accountIdToString(data->LocalUserId);
+        if (!idStr.empty()) gLastAccountId = idStr;
+        LOGI("EOS display name resolved: %s (%s)", dn.c_str(), idStr.c_str());
+        if (!dn.empty()) notifyJava(true, dn, gLastAccountId, "");
     } else {
-        const char* resStr = EOS_EResult_ToString(data->ResultCode);
+        LOGI("EOS_UserInfo_QueryUserInfo result: %s", EOS_EResult_ToString(data->ResultCode));
+    }
+}
+
+static void queryLocalUserInfo(EOS_EpicAccountId id) {
+    if (!gPlatform || !id) return;
+    EOS_HUserInfo ui = EOS_Platform_GetUserInfoInterface(gPlatform);
+    if (!ui) return;
+    EOS_UserInfo_QueryUserInfoOptions opt = {};
+    opt.ApiVersion = EOS_USERINFO_QUERYUSERINFO_API_LATEST;
+    opt.LocalUserId = id;
+    opt.TargetUserId = id;
+    EOS_UserInfo_QueryUserInfo(ui, &opt, nullptr, onQueryUserInfo);
+}
+
+static void EOS_CALL onAuthLogin(const EOS_Auth_LoginCallbackInfo* data) {
+    if (!data) return;
+    const char* resStr = EOS_EResult_ToString(data->ResultCode);
+    LOGI("onAuthLogin callback: %s (complete=%d)", resStr ? resStr : "?", EOS_EResult_IsOperationComplete(data->ResultCode));
+    if (!EOS_EResult_IsOperationComplete(data->ResultCode)) return;
+
+    gLoginInProgress = false;
+    if (data->ResultCode == EOS_EResult::EOS_Success) {
+        gLocalUserId = data->LocalUserId;
+        gLastAccountId = accountIdToString(gLocalUserId);
+        gLastDisplayName = fetchDisplayName(gLocalUserId);
+        gLastError.clear();
+        LOGI("EOS login success: id=%s name=%s", gLastAccountId.c_str(), gLastDisplayName.c_str());
+        notifyJava(true, gLastDisplayName, gLastAccountId, "");
+        queryLocalUserInfo(gLocalUserId);
+    } else {
         gLastError = resStr ? resStr : "EOS login failed";
         LOGE("EOS login failed: %s", gLastError.c_str());
         notifyJava(false, "", "", gLastError);
@@ -98,6 +161,12 @@ static void EOS_CALL onAuthLogin(const EOS_Auth_LoginCallbackInfo* data) {
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     gJvm = vm;
     return JNI_VERSION_1_6;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeSetPluginRef(JNIEnv* env, jobject thiz) {
+    if (gPluginObj) env->DeleteGlobalRef(gPluginObj);
+    gPluginObj = env->NewGlobalRef(thiz);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -117,7 +186,7 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeInit(
         EOS_InitializeOptions initOpt = {};
         initOpt.ApiVersion = EOS_INITIALIZE_API_LATEST;
         initOpt.ProductName = "BoomWars";
-        initOpt.ProductVersion = "5.3.0";
+        initOpt.ProductVersion = "5.8.0";
 
         // REQUIRED on Android so EOS finds internal/external writable directories
         static EOS_Android_InitializeOptions androidInitOpt = {};
@@ -141,7 +210,11 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeInit(
         }
     }
 
-    if (gPlatform) return JNI_TRUE;
+    if (gPlatform) {
+        EOS_Platform_SetApplicationStatus(gPlatform, EOS_EApplicationStatus::EOS_AS_Foreground);
+        EOS_Platform_SetNetworkStatus(gPlatform, EOS_ENetworkStatus::EOS_NS_Online);
+        return JNI_TRUE;
+    }
 
     const char* productId = env->GetStringUTFChars(jProductId, nullptr);
     const char* sandboxId = env->GetStringUTFChars(jSandboxId, nullptr);
@@ -182,6 +255,15 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeInit(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeOnAppResume(JNIEnv*, jobject) {
+    if (!gPlatform) return;
+    // Per EOS docs, SetApplicationStatus(Foreground) must run before Tick when returning to app.
+    EOS_Platform_SetApplicationStatus(gPlatform, EOS_EApplicationStatus::EOS_AS_Foreground);
+    EOS_Platform_SetNetworkStatus(gPlatform, EOS_ENetworkStatus::EOS_NS_Online);
+    EOS_Platform_Tick(gPlatform);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeTick(JNIEnv*, jobject) {
     if (gPlatform) EOS_Platform_Tick(gPlatform);
 }
@@ -192,6 +274,18 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeLoginWithAccountPortal(JNIE
         notifyJava(false, "", "", gLastError.empty() ? "EOS Platform not created." : gLastError);
         return;
     }
+    EOS_EpicAccountId existing = resolveLoggedInUser();
+    if (existing) {
+        gLastAccountId = accountIdToString(existing);
+        gLastDisplayName = fetchDisplayName(existing);
+        gLoginInProgress = false;
+        LOGI("Already logged in: %s", gLastAccountId.c_str());
+        notifyJava(true, gLastDisplayName, gLastAccountId, "");
+        queryLocalUserInfo(existing);
+        return;
+    }
+    gLoginInProgress = true;
+    gLastError.clear();
     LOGI("Calling EOS_Auth_Login (AccountPortal)...");
     EOS_HAuth auth = EOS_Platform_GetAuthInterface(gPlatform);
     EOS_Auth_Credentials creds = {};
@@ -208,23 +302,47 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeLoginWithAccountPortal(JNIE
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeLogout(JNIEnv*, jobject) {
-    if (!gPlatform || !gLocalUserId) return;
-    EOS_HAuth auth = EOS_Platform_GetAuthInterface(gPlatform);
-    EOS_Auth_LogoutOptions opt = {};
-    opt.ApiVersion = EOS_AUTH_LOGOUT_API_LATEST;
-    opt.LocalUserId = gLocalUserId;
-    EOS_Auth_Logout(auth, &opt, nullptr, nullptr);
+    gLoginInProgress = false;
+    EOS_EpicAccountId id = resolveLoggedInUser();
+    if (gPlatform && id) {
+        EOS_HAuth auth = EOS_Platform_GetAuthInterface(gPlatform);
+        EOS_Auth_LogoutOptions opt = {};
+        opt.ApiVersion = EOS_AUTH_LOGOUT_API_LATEST;
+        opt.LocalUserId = id;
+        EOS_Auth_Logout(auth, &opt, nullptr, nullptr);
+    }
     gLocalUserId = nullptr;
+    gLastAccountId.clear();
+    gLastDisplayName.clear();
+    gLastError.clear();
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeIsLoggedIn(JNIEnv*, jobject) {
-    return (gPlatform && gLocalUserId) ? JNI_TRUE : JNI_FALSE;
+    EOS_EpicAccountId id = resolveLoggedInUser();
+    if (id) {
+        if (gLastAccountId.empty()) gLastAccountId = accountIdToString(id);
+        return JNI_TRUE;
+    }
+    return JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeIsLoginInProgress(JNIEnv*, jobject) {
+    return gLoginInProgress ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeGetAccountId(JNIEnv* env, jobject) {
+    EOS_EpicAccountId id = resolveLoggedInUser();
+    if (id) gLastAccountId = accountIdToString(id);
+    return env->NewStringUTF(gLastAccountId.c_str());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeGetDisplayName(JNIEnv* env, jobject) {
-    return env->NewStringUTF(fetchDisplayName().c_str());
+    EOS_EpicAccountId id = resolveLoggedInUser();
+    return env->NewStringUTF(fetchDisplayName(id).c_str());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -239,6 +357,9 @@ Java_com_bas1cvisuals_boomwars_EosNativePlugin_nativeShutdown(JNIEnv* env, jobje
         gPlatform = nullptr;
     }
     gLocalUserId = nullptr;
+    gLoginInProgress = false;
+    gLastAccountId.clear();
+    gLastDisplayName.clear();
     if (gPluginObj) {
         env->DeleteGlobalRef(gPluginObj);
         gPluginObj = nullptr;

@@ -1,5 +1,6 @@
 package com.bas1cvisuals.boomwars;
 
+import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import com.getcapacitor.JSObject;
@@ -19,6 +20,13 @@ public class EosNativePlugin extends Plugin {
 
   private static boolean nativeLoaded = false;
   private static String loadError = "";
+  private static volatile boolean sInitialized = false;
+  private static volatile boolean sLoggedIn = false;
+  private static volatile boolean sLoginInProgress = false;
+  private static volatile String sLastAccountId = "";
+  private static volatile String sLastDisplayName = "";
+  private static volatile String sLastError = "";
+
   static {
     try {
       System.loadLibrary("EOSSDK");
@@ -32,8 +40,6 @@ public class EosNativePlugin extends Plugin {
 
   private Handler tickHandler;
   private Runnable tickRunnable;
-  private boolean initialized = false;
-  private String lastError = "";
   private PluginCall pendingLoginCall;
 
   private static boolean isPlaceholder(String s) {
@@ -43,33 +49,37 @@ public class EosNativePlugin extends Plugin {
   }
 
   private void ensureInitialized() {
-    if (initialized) return;
     if (!nativeLoaded) {
-      lastError = "Native EOS libraries failed to load: " + loadError;
+      sLastError = "Native EOS libraries failed to load: " + loadError;
+      return;
+    }
+    if (sInitialized) {
+      nativeSetPluginRef();
       return;
     }
     String clientId = BuildConfig.EOS_CLIENT_ID;
     String clientSecret = BuildConfig.EOS_CLIENT_SECRET;
     if (isPlaceholder(clientId) || isPlaceholder(clientSecret)) {
-      lastError = "Placeholder EOS_CLIENT_ID / EOS_CLIENT_SECRET detected in APK. Rebuild with your real Epic BoomWarsClient ID and Secret.";
+      sLastError = "Placeholder EOS_CLIENT_ID / EOS_CLIENT_SECRET detected in APK. Rebuild with your real Epic BoomWarsClient ID and Secret.";
       return;
     }
     try {
-      com.epicgames.mobile.eossdk.EOSSDK.init(getActivity());
+      Activity activity = getActivity();
+      if (activity != null) com.epicgames.mobile.eossdk.EOSSDK.init(activity);
       String cacheDir = getContext().getCacheDir().getAbsolutePath();
       if (nativeInit(cacheDir, PRODUCT_ID, SANDBOX_ID, DEPLOYMENT_ID, clientId.trim(), clientSecret.trim())) {
-        initialized = true;
-        lastError = "";
+        sInitialized = true;
+        sLastError = "";
         startTickLoop();
       } else {
-        lastError = nativeGetLastError();
-        if (lastError == null || lastError.isEmpty()) {
-          lastError = "EOS_Initialize / Platform_Create failed.";
+        sLastError = nativeGetLastError();
+        if (sLastError == null || sLastError.isEmpty()) {
+          sLastError = "EOS_Initialize / Platform_Create failed.";
         }
       }
     } catch (Throwable t) {
-      initialized = false;
-      lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+      sInitialized = false;
+      sLastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
     }
   }
 
@@ -78,46 +88,119 @@ public class EosNativePlugin extends Plugin {
     ensureInitialized();
   }
 
+  @Override
+  protected void handleOnResume() {
+    super.handleOnResume();
+    if (!nativeLoaded) return;
+    Activity activity = getActivity();
+    if (activity != null) {
+      try { com.epicgames.mobile.eossdk.EOSSDK.init(activity); } catch (Throwable ignored) {}
+    }
+    ensureInitialized();
+    if (sInitialized) {
+      nativeSetPluginRef();
+      nativeOnAppResume();
+      startTickLoop();
+      if (nativeIsLoggedIn()) {
+        sLoggedIn = true;
+        sLoginInProgress = false;
+        String id = nativeGetAccountId();
+        String dn = nativeGetDisplayName();
+        if (id != null && !id.isEmpty()) sLastAccountId = id;
+        if (dn != null && !dn.isEmpty()) sLastDisplayName = dn;
+        JSObject ev = buildLoginResultObject(true, sLastDisplayName, sLastAccountId, "");
+        notifyListeners("eosLoginResult", ev);
+      }
+    }
+  }
+
   private void startTickLoop() {
     if (tickHandler != null) return;
     tickHandler = new Handler(Looper.getMainLooper());
     tickRunnable = () -> {
-      if (initialized) {
+      if (sInitialized) {
         nativeTick();
         tickHandler.postDelayed(tickRunnable, 50);
+      } else {
+        tickHandler = null;
       }
     };
     tickHandler.post(tickRunnable);
   }
 
-  /** Called from native eos_bridge.cpp when Epic Account Portal login completes. */
+  private void stopTickLoop() {
+    if (tickHandler != null && tickRunnable != null) {
+      tickHandler.removeCallbacks(tickRunnable);
+    }
+    tickHandler = null;
+  }
+
+  private static JSObject buildLoginResultObject(boolean success, String displayName, String accountId, String errorMsg) {
+    JSObject res = new JSObject();
+    res.put("success", success);
+    res.put("accountId", accountId != null ? accountId : "");
+    res.put("displayName", displayName != null && !displayName.isEmpty() ? displayName : "EPIC PLAYER");
+    res.put("error", errorMsg != null ? errorMsg : "");
+    res.put("native", true);
+    return res;
+  }
+
+  /** Called from native eos_bridge.cpp when Epic Account Portal login or UserInfo completes. */
   @SuppressWarnings("unused")
   public void onNativeLoginResult(boolean success, String displayName, String accountId, String errorMsg) {
-    getActivity().runOnUiThread(() -> {
-      if (pendingLoginCall == null) return;
-      PluginCall call = pendingLoginCall;
-      pendingLoginCall = null;
+    Runnable dispatch = () -> {
+      sLoginInProgress = false;
       if (success) {
-        JSObject res = new JSObject();
-        res.put("accountId", accountId != null ? accountId : "");
-        res.put("displayName", displayName != null && !displayName.isEmpty() ? displayName : "EPIC PLAYER");
-        res.put("native", true);
-        call.resolve(res);
+        sLoggedIn = true;
+        if (accountId != null && !accountId.isEmpty()) sLastAccountId = accountId;
+        if (displayName != null && !displayName.isEmpty()) sLastDisplayName = displayName;
+        sLastError = "";
       } else {
-        call.reject(errorMsg != null && !errorMsg.isEmpty() ? errorMsg : "Epic login failed.");
+        sLastError = errorMsg != null && !errorMsg.isEmpty() ? errorMsg : "Epic login failed.";
       }
-    });
+
+      JSObject payload = buildLoginResultObject(success, sLastDisplayName, sLastAccountId, sLastError);
+      notifyListeners("eosLoginResult", payload);
+
+      if (pendingLoginCall != null) {
+        PluginCall call = pendingLoginCall;
+        pendingLoginCall = null;
+        if (success) call.resolve(payload);
+        else call.reject(sLastError);
+      }
+    };
+    Activity activity = getActivity();
+    if (activity != null) activity.runOnUiThread(dispatch);
+    else new Handler(Looper.getMainLooper()).post(dispatch);
   }
 
   @PluginMethod
   public void getStatus(PluginCall call) {
     ensureInitialized();
+    if (sInitialized) {
+      nativeSetPluginRef();
+      nativeTick();
+      boolean logged = nativeIsLoggedIn();
+      sLoggedIn = logged;
+      sLoginInProgress = nativeIsLoginInProgress();
+      if (logged) {
+        String id = nativeGetAccountId();
+        String dn = nativeGetDisplayName();
+        if (id != null && !id.isEmpty()) sLastAccountId = id;
+        if (dn != null && !dn.isEmpty()) sLastDisplayName = dn;
+      } else {
+        String err = nativeGetLastError();
+        if (err != null && !err.isEmpty()) sLastError = err;
+      }
+    }
     JSObject res = new JSObject();
     res.put("nativeLoaded", nativeLoaded);
-    res.put("initialized", initialized);
-    res.put("loggedIn", initialized && nativeIsLoggedIn());
-    res.put("displayName", initialized ? nativeGetDisplayName() : "");
-    res.put("error", lastError);
+    res.put("initialized", sInitialized);
+    res.put("loggedIn", sLoggedIn);
+    res.put("loginInProgress", sLoginInProgress);
+    res.put("accountId", sLastAccountId);
+    res.put("displayName", sLastDisplayName);
+    res.put("error", sLastError);
     res.put("productId", PRODUCT_ID);
     res.put("sandboxId", SANDBOX_ID);
     res.put("deploymentId", DEPLOYMENT_ID);
@@ -127,42 +210,62 @@ public class EosNativePlugin extends Plugin {
   @PluginMethod
   public void login(PluginCall call) {
     ensureInitialized();
-    if (!nativeLoaded || !initialized) {
-      call.reject(!lastError.isEmpty() ? lastError : "Native EOS SDK not initialized.");
+    if (!nativeLoaded || !sInitialized) {
+      call.reject(!sLastError.isEmpty() ? sLastError : "Native EOS SDK not initialized.");
       return;
     }
-    if (pendingLoginCall != null) {
-      call.reject("Epic login already in progress.");
+    if (nativeIsLoggedIn()) {
+      sLoggedIn = true;
+      sLastAccountId = nativeGetAccountId();
+      sLastDisplayName = nativeGetDisplayName();
+      call.resolve(buildLoginResultObject(true, sLastDisplayName, sLastAccountId, ""));
       return;
     }
+    if (pendingLoginCall != null && nativeIsLoginInProgress()) {
+      call.reject("Epic login already in progress — complete sign-in in the browser.");
+      return;
+    }
+    sLoginInProgress = true;
+    sLastError = "";
     pendingLoginCall = call;
-    getActivity().runOnUiThread(this::nativeLoginWithAccountPortal);
+    Activity activity = getActivity();
+    if (activity != null) activity.runOnUiThread(this::nativeLoginWithAccountPortal);
+    else nativeLoginWithAccountPortal();
   }
 
   @PluginMethod
   public void logout(PluginCall call) {
-    if (initialized) nativeLogout();
+    if (sInitialized) nativeLogout();
+    sLoggedIn = false;
+    sLoginInProgress = false;
+    sLastAccountId = "";
+    sLastDisplayName = "";
+    sLastError = "";
+    pendingLoginCall = null;
     call.resolve();
   }
 
   @Override
   protected void handleOnDestroy() {
-    if (tickHandler != null && tickRunnable != null) {
-      tickHandler.removeCallbacks(tickRunnable);
-      tickHandler = null;
-    }
-    if (initialized) {
+    stopTickLoop();
+    // Only shut down EOS when the app is genuinely closing — NOT during Activity recreation while in Chrome Custom Tab!
+    Activity activity = getActivity();
+    if (sInitialized && activity != null && activity.isFinishing()) {
       nativeShutdown();
-      initialized = false;
+      sInitialized = false;
     }
     super.handleOnDestroy();
   }
 
+  private native void nativeSetPluginRef();
   private native boolean nativeInit(String cacheDir, String productId, String sandboxId, String deploymentId, String clientId, String clientSecret);
+  private native void nativeOnAppResume();
   private native void nativeTick();
   private native void nativeLoginWithAccountPortal();
   private native void nativeLogout();
   private native boolean nativeIsLoggedIn();
+  private native boolean nativeIsLoginInProgress();
+  private native String nativeGetAccountId();
   private native String nativeGetDisplayName();
   private native String nativeGetLastError();
   private native void nativeShutdown();
