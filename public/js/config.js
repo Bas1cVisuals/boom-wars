@@ -159,6 +159,7 @@ export const DEFAULT_SETTINGS = {
   // Graphics
   quality: 'auto',       // 'auto' | 'low' | 'medium' | 'high' | 'ultra'
   adaptiveRes: true,
+  fpsCap: 'auto',        // 'auto' | '60' | '90' | '120' | '144' | 'uncapped'
   shadows: true,
   particles: true,
   clouds: true,

@@ -114,6 +114,45 @@ export function resolveQualityProfile(settingKey, hwTier) {
   return QUALITY_PROFILES[hwTier] || QUALITY_PROFILES.medium;
 }
 
+const STD_REFRESH = [60, 75, 90, 120, 144, 165, 240];
+
+export function snapRefreshRate(hz) {
+  let best = 60, bd = Infinity;
+  for (let i = 0; i < STD_REFRESH.length; i++) {
+    const d = Math.abs(hz - STD_REFRESH[i]);
+    if (d < bd) { bd = d; best = STD_REFRESH[i]; }
+  }
+  return best;
+}
+
+export class RefreshRateMonitor {
+  constructor() {
+    this.samples = [];
+    this.detectedHz = 60;
+    this.locked = false;
+    this.lastStamp = 0;
+  }
+
+  sample(nowMs) {
+    if (this.lastStamp > 0) {
+      const dtMs = nowMs - this.lastStamp;
+      if (dtMs >= 3 && dtMs <= 34) {
+        this.samples.push(dtMs);
+        if (this.samples.length > 48) this.samples.shift();
+        if (this.samples.length >= 18) {
+          const sorted = this.samples.slice().sort((a, b) => a - b);
+          const q1 = sorted[Math.floor(sorted.length * 0.25)];
+          const rawHz = 1000 / Math.max(3.5, q1);
+          this.detectedHz = snapRefreshRate(rawHz);
+          this.locked = true;
+        }
+      }
+    }
+    this.lastStamp = nowMs;
+    return this.detectedHz;
+  }
+}
+
 export class AdaptiveScaler {
   constructor(renderer, profile) {
     this.renderer = renderer;
@@ -124,12 +163,17 @@ export class AdaptiveScaler {
     this.scale = Math.min(this.nativeDpr, profile.maxDpr);
     this.minScale = Math.min(this.nativeDpr, profile.minDpr);
     this.maxScale = Math.min(this.nativeDpr, profile.maxDpr);
+    this.targetHz = 60;
     this.frames = 0;
     this.time = 0;
     this.lastFps = 60;
     this.lastMs = 16.7;
     this.cooldown = 0;
     this.apply();
+  }
+
+  setTargetHz(hz) {
+    this.targetHz = Math.max(30, Math.min(240, Number(hz) || 60));
   }
 
   setProfile(profile, enabled = this.enabled) {
@@ -163,15 +207,18 @@ export class AdaptiveScaler {
 
     if (!this.enabled || this.cooldown > 0) return true;
     const prev = this.scale;
-    if (this.lastFps < 38 && this.scale > this.minScale) {
+    const lowThresh = this.targetHz * 0.68;
+    const midThresh = this.targetHz * 0.82;
+    const highThresh = this.targetHz * 0.94;
+    if (this.lastFps < lowThresh && this.scale > this.minScale) {
       this.scale = Math.max(this.minScale, this.scale - 0.12);
-      this.cooldown = 1.5;
-    } else if (this.lastFps < 48 && this.scale > this.minScale + 0.05) {
+      this.cooldown = 1.4;
+    } else if (this.lastFps < midThresh && this.scale > this.minScale + 0.05) {
       this.scale = Math.max(this.minScale, this.scale - 0.06);
-      this.cooldown = 2.0;
-    } else if (this.lastFps >= 57 && this.scale < this.maxScale) {
+      this.cooldown = 1.8;
+    } else if (this.lastFps >= highThresh && this.scale < this.maxScale) {
       this.scale = Math.min(this.maxScale, this.scale + 0.06);
-      this.cooldown = 2.5;
+      this.cooldown = 2.2;
     }
     if (Math.abs(this.scale - prev) >= 0.02) this.apply();
     return true;

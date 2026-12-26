@@ -312,6 +312,9 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 .inv-use:hover{background:#233e34}
 .inv-slot strong,.inv-use strong{color:var(--accent);font-size:13px}
 
+#windLines{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;background:repeating-radial-gradient(circle at 50% 50%,transparent 0,transparent 14px,rgba(241,239,229,.12) 15px,transparent 17px),radial-gradient(circle at center,transparent 42%,rgba(232,247,242,.22) 100%);transition:opacity .25s ease;mix-blend-mode:screen}
+#windLines.active{opacity:1;animation:windPulse .32s linear infinite}
+@keyframes windPulse{0%{transform:scale(1)}100%{transform:scale(1.08)}}
 #hurt{position:absolute;z-index:1;inset:56px 0 0;border:0 solid var(--crit);pointer-events:none}
 #healFlash{position:absolute;z-index:1;inset:56px 0 0;border:6px solid var(--heal);opacity:0;pointer-events:none}
 #toast{position:absolute;z-index:10;left:50%;top:116px;transform:translateX(-50%);background:rgba(16,27,23,.95);border-left:3px solid var(--accent);padding:8px 14px;font:11px "Courier New",monospace;pointer-events:none;max-width:min(460px,92vw);text-align:center}
