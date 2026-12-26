@@ -62,6 +62,8 @@ export class World {
     this.sunOffset = [-115, 112, 70];
     this.maxClouds = 20;
     this.dustCount = 140;
+    this.usePbr = false;
+    this.useBump = true;
     this.ownedGeos = [];
 
     this.flashLight = new T.PointLight('#ffbd7a', 0, 22, 2);
@@ -73,12 +75,24 @@ export class World {
   }
 
   material(color, opts = null) {
-    const key = opts ? `${color}|${opts.tag}` : color;
+    const mode = this.usePbr ? 'pbr' : this.useBump ? 'bmp' : 'lam';
+    const key = opts ? `${mode}|${color}|${opts.tag}` : `${mode}|${color}`;
     let m = this.mats.get(key);
     if (!m) {
-      const p = { color, flatShading: true };
-      if (opts && opts.map) p.map = opts.map;
-      m = new this.T.MeshLambertMaterial(p);
+      const hasStd = !!this.T.MeshStandardMaterial;
+      if (this.usePbr && hasStd) {
+        const rough = opts && opts.rough !== undefined ? opts.rough : 0.86;
+        const metal = opts && opts.metal !== undefined ? opts.metal : 0.04;
+        const p = { color, roughness: rough, metalness: metal };
+        if (opts && opts.map) p.map = opts.map;
+        if (this.useBump && opts && opts.bump) { p.bumpMap = opts.bump; p.bumpScale = opts.bumpScale || 0.08; }
+        m = new this.T.MeshStandardMaterial(p);
+      } else {
+        const p = { color, flatShading: true };
+        if (opts && opts.map) p.map = opts.map;
+        if (this.useBump && opts && opts.bump) { p.bumpMap = opts.bump; p.bumpScale = opts.bumpScale || 0.06; }
+        m = new this.T.MeshLambertMaterial(p);
+      }
       this.mats.set(key, m);
     }
     return m;
@@ -131,6 +145,8 @@ export class World {
     }
     this.sunDisc = new T.Mesh(new T.IcosahedronGeometry(16, 1), new T.MeshBasicMaterial({ color: '#fff3ce', fog: false }));
     this.atmosphere.add(this.sunDisc);
+    this.sunHalo = new T.Mesh(new T.IcosahedronGeometry(34, 1), new T.MeshBasicMaterial({ color: '#ffd49b', transparent: true, opacity: 0.16, depthWrite: false, fog: false }));
+    this.atmosphere.add(this.sunHalo);
 
     // Drifting low-poly clouds
     for (let i = 0; i < 20; i++) {
@@ -188,6 +204,10 @@ export class World {
     this.sun.position.set(preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]);
     this.sunOffset = [preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]];
     this.sunDisc.position.set(preset.sunPos[0] * 2.1, preset.sunPos[1] * 2.1, preset.sunPos[2] * 2.1);
+    if (this.sunHalo) {
+      this.sunHalo.position.copy(this.sunDisc.position);
+      if (this.sunHalo.material && this.sunHalo.material.color) this.sunHalo.material.color.set(preset.sunColor);
+    }
     if (this.skyMesh) {
       if (this.skyTex && this.skyTex.dispose) this.skyTex.dispose();
       this.skyTex = buildSkyTexture(T, preset.sky);
@@ -204,6 +224,8 @@ export class World {
     if (!profile) return;
     this.maxClouds = profile.cloudCount || 14;
     this.dustCount = profile.dustCount || 80;
+    this.usePbr = !!profile.pbr;
+    this.useBump = !!profile.bump;
     const cast = !!(profile.shadows && shadowsOverride);
     this.sun.castShadow = cast;
     const s = profile.shadowSize || 1024;
@@ -300,12 +322,12 @@ export class World {
     const rand = () => { s = (Math.imul(1664525, s) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
     const between = (a, b) => a + (b - a) * rand();
 
-    const waterOpts = this.textures.water ? { tag: 'water', map: this.textures.water } : null;
-    const sandOpts = this.textures.sand ? { tag: 'sand', map: this.textures.sand } : null;
-    const grassOpts = this.textures.grass ? { tag: 'grass', map: this.textures.grass } : null;
-    const roadOpts = this.textures.road ? { tag: 'road', map: this.textures.road } : null;
-    const wallOpts = this.textures.wall ? { tag: 'wall', map: this.textures.wall } : null;
-    const metalOpts = this.textures.metal ? { tag: 'metal', map: this.textures.metal } : null;
+    const waterOpts = this.textures.water ? { tag: 'water', map: this.textures.water, bump: this.textures.waterBump, bumpScale: 0.12, rough: 0.18, metal: 0.25 } : null;
+    const sandOpts = this.textures.sand ? { tag: 'sand', map: this.textures.sand, bump: this.textures.sandBump, bumpScale: 0.14, rough: 0.94, metal: 0.0 } : null;
+    const grassOpts = this.textures.grass ? { tag: 'grass', map: this.textures.grass, rough: 0.92, metal: 0.0 } : null;
+    const roadOpts = this.textures.road ? { tag: 'road', map: this.textures.road, bump: this.textures.roadBump, bumpScale: 0.09, rough: 0.88, metal: 0.02 } : null;
+    const wallOpts = this.textures.wall ? { tag: 'wall', map: this.textures.wall, bump: this.textures.wallBump, bumpScale: 0.08, rough: 0.85, metal: 0.02 } : null;
+    const metalOpts = this.textures.metal ? { tag: 'metal', map: this.textures.metal, bump: this.textures.metalBump, bumpScale: 0.1, rough: 0.42, metal: 0.62 } : null;
 
     // Ocean & island
     this.waterMesh = this.mesh(this.geos.cyl, '#5f8786', 0, -2.6, 0, 520, 2, 520, this.group, false, false, waterOpts);
@@ -362,6 +384,10 @@ export class World {
       this.solidAt(index % 2 ? '#59705f' : '#6e6f56', x, h + 0.15, z, w + 0.5, 0.3, d + 0.5, true);
       this.box('#495c4d', x, h + 0.42, z - d / 2 - 0.16, w + 0.5, 0.28, 0.16, this.group, false, true);
       this.box('#495c4d', x, h + 0.42, z + d / 2 + 0.16, w + 0.5, 0.28, 0.16, this.group, false, true);
+      // Refined architectural details: rooftop AC/vent unit & concrete foundation skirt
+      this.box('#7e8578', x + w * 0.22, h + 0.55, z - d * 0.18, 1.35, 0.55, 1.1, this.group, true, true, metalOpts);
+      this.box('#464e46', x + w * 0.22, h + 0.84, z - d * 0.18, 0.72, 0.06, 0.72, this.group, false, false);
+      this.box('#6b6a5d', x, 0.08, z, w + 0.42, 0.16, d + 0.42, this.group, false, true);
       // Interior furniture
       this.solid('#5e7463', x - w * 0.32, z + d * 0.22, 1.3, 0.85, 1.8);
       this.solid('#82765c', x + w * 0.32, z - d * 0.23, 1.4, 0.75, 1.15);

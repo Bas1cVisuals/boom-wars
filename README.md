@@ -1,4 +1,4 @@
-# DUSTLINE v2.0 — Tactical Battle Royale (Multi-File + Multiplayer)
+# Boom Wars v3.0 — Tactical Battle Royale (Multi-File + Multiplayer)
 
 A modular, PUBG-inspired 3D battle royale built with Three.js, layered procedural Web Audio, dynamic weather/time-of-day, Red Zone artillery, supply airdrops, and a **zero-dependency Node.js WebSocket multiplayer server** ready for **playit.gg**.
 

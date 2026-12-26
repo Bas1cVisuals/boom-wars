@@ -1,7 +1,7 @@
 {
-  "name": "DUSTLINE — Tactical Battle Royale",
-  "short_name": "DUSTLINE",
-  "description": "Multi-device 3D tactical battle royale with solo bots and playit.gg multiplayer.",
+  "name": "Boom Wars — Tactical Battle Royale",
+  "short_name": "Boom Wars",
+  "description": "Realistic multi-device 3D tactical battle royale with solo bots, controller/touch support, and playit.gg multiplayer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,9 +10,15 @@
   "theme_color": "#131f1b",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

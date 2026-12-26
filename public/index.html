@@ -8,20 +8,20 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
-<title>DUSTLINE — Tactical Battle Royale (Multiplayer)</title>
-<link rel="stylesheet" href="css/style.css?v=2.3">
+<link rel="icon" href="favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Boom Wars — Tactical Battle Royale (Multiplayer)</title>
+<link rel="stylesheet" href="css/style.css?v=3.0">
 </head>
 <body>
-<main id="gameShell" aria-label="Dustline Tactical Battle Royale">
+<main id="gameShell" aria-label="Boom Wars Tactical Battle Royale">
   <div id="world" aria-label="3D battle royale battlefield"></div>
 
   <header id="top">
     <div class="brand">
-      <div class="brand-mark">D</div>
+      <img class="brand-logo" src="icon-192.png" alt="Boom Wars" width="32" height="32">
       <div>
-        <div class="brand-name">DUSTLINE</div>
+        <div class="brand-name">BOOM WARS</div>
         <div class="brand-sub">TACTICAL BR · MULTIPLAYER</div>
       </div>
     </div>
@@ -39,7 +39,7 @@
     <div class="panel">
       <div class="panel-head">
         <div>
-          <p id="menuEyebrow" class="eyebrow">DUSTLINE v2.0 / DESERT ISLAND</p>
+          <p id="menuEyebrow" class="eyebrow">BOOM WARS v3.0 / DESERT ISLAND</p>
           <h1 id="menuTitle">SURVIVE THE<br>OUTPOST.</h1>
         </div>
         <div class="tabs" role="tablist">
@@ -429,7 +429,7 @@ if (location.protocol === 'file:') {
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script type="module" src="js/main.js?v=2.2"></script>
+<script type="module" src="js/main.js?v=3.0"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(function () {});

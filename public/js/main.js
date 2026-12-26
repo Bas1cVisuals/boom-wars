@@ -103,6 +103,7 @@ const dynamic = new T.Group();
 scene.add(dynamic);
 
 function applyGraphicsSettings() {
+  const prevPbr = activeProfile.pbr, prevBump = activeProfile.bump;
   activeProfile = resolveQualityProfile(settings.quality, hw.tier);
   scaler.setProfile(activeProfile, !!settings.adaptiveRes);
   world.applyQualityProfile(activeProfile, settings.shadows);
@@ -113,6 +114,11 @@ function applyGraphicsSettings() {
     renderer.toneMappingExposure = activeProfile.exposure;
   }
   renderer.shadowMap.enabled = !!(settings.shadows && activeProfile.shadows);
+  if ((prevPbr !== activeProfile.pbr || prevBump !== activeProfile.bump) && world.builtSeed) {
+    world.build(world.builtSeed);
+    physics.rebuildNav();
+    hud.invalidateMapBase();
+  }
 }
 
 const gamepad = new GamepadController();
@@ -409,6 +415,12 @@ function spawnSparks(pt, color, n = 4) {
     const m = world.mesh(world.geos.box, color, pt.x, pt.y, pt.z, 0.09, 0.09, 0.09, dynamic, false, false);
     effects.push({ mesh: m, life: 0.3, total: 0.3, v: new T.Vector3(between(-2.4, 2.4), between(1, 3.6), between(-2.4, 2.4)) });
   }
+}
+function spawnShellCasing(pos, rightDir) {
+  if (!activeProfile.shells || !settings.particles || effects.length > activeProfile.maxEffects) return;
+  const m = world.mesh(world.geos.box, '#d9b568', pos.x, pos.y, pos.z, 0.04, 0.035, 0.11, dynamic, false, false);
+  const vel = new T.Vector3(rightDir.x * between(2.2, 3.8) + between(-0.4, 0.4), between(2.1, 3.4), rightDir.z * between(2.2, 3.8) + between(-0.4, 0.4));
+  effects.push({ mesh: m, life: 0.65, total: 0.65, v: vel, shell: true });
 }
 function spawnDust(pt, color = '#cbbda0', scale = 0.42, rise = 0.85, life = 0.8) {
   if (!settings.particles || effects.length > activeProfile.maxEffects) return;
@@ -733,6 +745,9 @@ function playerShoot() {
     }
   }
   const recoilMult = stanceMult * (player.hasComp ? 0.68 : 1);
+  if (w.kind !== 'grenade' && w.kind !== 'smoke') {
+    spawnShellCasing({ x: ox, y: oy - 0.12, z: oz }, { x: Math.cos(yaw), z: -Math.sin(yaw) });
+  }
   kickPitch = Math.min(0.09, kickPitch + w.recoil * 0.85 * (player.hasComp ? 0.68 : 1));
   pitch = Math.min(1.05, pitch + w.recoil * recoilMult);
   screenShake = Math.max(screenShake, w.kind === 'sniper' ? 0.16 : w.kind === 'shotgun' ? 0.14 : 0.03);
@@ -928,12 +943,14 @@ function animateEntity(e, dt) {
   e.model.head.position.y = 1.95 + drop;
   e.model.helmet.position.y = 2.13 + drop;
   e.model.visor.position.y = 1.98 + drop;
-  e.model.gun.position.y = 1.35 + drop - (e.isPlayer && reloadRemaining > 0 ? 0.25 : 0);
+  const bob = e.speed > 0.4 ? Math.sin(e.walk * 2) * 0.025 : Math.sin(aiTime * 1.9 + e.avoid) * 0.012;
+  e.model.gun.position.y = 1.35 + drop + bob - (e.isPlayer && reloadRemaining > 0 ? 0.25 : 0);
   e.model.gun.position.z = -0.54 + e.gunKick * 0.1;
   e.model.root.rotation.z = (e.lean || 0) * -0.22;
   if (e.muzzleLife > 0) { e.muzzleLife -= dt; e.model.muzzle.visible = e.muzzleLife > 0; }
   if (e.gunKick > 0) e.gunKick = Math.max(0, e.gunKick - dt * 7);
-  const showBar = !e.isPlayer && e.alive && (e.barTime > 0 || (e.isRemote && e.team === player.team));
+  const farSkip = !e.isPlayer && player && dist2D(e.pos.x, e.pos.z, player.pos.x, player.pos.z) > activeProfile.botLodDist;
+  const showBar = !farSkip && !e.isPlayer && e.alive && (e.barTime > 0 || (e.isRemote && e.team === player.team));
   e.model.bar.visible = showBar;
   if (showBar) { e.model.bar.position.set(e.pos.x, e.pos.y + 2.65 + drop, e.pos.z); e.model.bar.quaternion.copy(camera.quaternion); e.model.hpbar.scale.x = 1.12 * Math.max(0, e.hp / e.maxHp); }
 }
@@ -1088,6 +1105,13 @@ function simulation(dt) {
       } else { if (Math.abs(v.speed) > 10) damageVehicle(v, Math.abs(v.speed) * 1.4); v.speed = 0; }
       v.root.position.copy(v.pos); v.root.rotation.y = v.angle;
       for (const w of v.wheels) { w.pivot.rotation.y = w.front ? v.steer : 0; w.roll.rotation.x = -v.travel / 0.52; }
+      if (Math.abs(v.speed) > 9 && world.surfaceTypeAt(v.pos) === 'sand') {
+        v.dustTimer -= dt;
+        if (v.dustTimer <= 0) {
+          v.dustTimer = activeProfile.key === 'low' ? 0.24 : 0.1;
+          spawnDust(new T.Vector3(v.pos.x + Math.sin(v.angle) * 2.2, 0.25, v.pos.z + Math.cos(v.angle) * 2.2), '#cbbda0', 0.48, 0.65, 0.65);
+        }
+      }
       seatInVehicle(player, v);
       if (multiplayer && netStateTimer <= 0) net.sendVehicle('sync', v);
     } else if (player.alive) {
@@ -1131,12 +1155,15 @@ function simulation(dt) {
     }
     if (isFiring) playerShoot();
 
-    // Auto-pickup loot
+    // Auto-pickup loot (distance-culled animations for CPU savings on low-end/mobile)
     if (player.alive && !drivenVehicle) {
       for (const l of loot) {
         if (!l.active) continue;
-        l.root.rotation.y += dt * 1.1; l.root.position.y = l.pos.y + 0.58 + Math.sin(aiTime * 2.2 + l.phase) * 0.1;
-        if (!settings.autoPickup || dist2D(player.pos.x, player.pos.z, l.pos.x, l.pos.z) > 1.7) continue;
+        const d = dist2D(player.pos.x, player.pos.z, l.pos.x, l.pos.z);
+        if (d < 48) {
+          l.root.rotation.y += dt * 1.1; l.root.position.y = l.pos.y + 0.58 + Math.sin(aiTime * 2.2 + l.phase) * 0.1;
+        }
+        if (!settings.autoPickup || d > 1.7) continue;
         pickupLootItem(l);
       }
     }
@@ -1297,6 +1324,7 @@ function simulation(dt) {
     else if (f.blast) { f.mesh.scale.setScalar(0.25 + (1 - p) * 6); f.mesh.material.opacity = 0.78 * p; }
     else if (f.ring) { f.mesh.scale.setScalar(0.4 + (1 - p) * f.radius); f.mesh.material.opacity = 0.85 * p; }
     else if (f.dust) { f.mesh.position.y += f.rise * dt; f.mesh.scale.setScalar(f.startScale * (1 + (1 - p) * 1.9)); f.mesh.material.opacity = 0.42 * p; }
+    else if (f.shell) { f.v.y -= 13 * dt; f.mesh.position.addScaledVector(f.v, dt); if (f.mesh.position.y < 0.05) { f.mesh.position.y = 0.05; f.v.y *= -0.35; f.v.x *= 0.5; f.v.z *= 0.5; } f.mesh.rotation.x += dt * 14; f.mesh.rotation.z += dt * 10; }
     else { f.v.y -= 10 * dt; f.mesh.position.addScaledVector(f.v, dt); f.mesh.scale.setScalar(0.09 * p); }
   }
 

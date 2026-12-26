@@ -73,6 +73,7 @@ code{background:#22352d;padding:1px 4px;font:10px "Courier New",monospace;color:
 #top{position:absolute;z-index:8;top:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--ink-soft);border-bottom:1px solid var(--line);backdrop-filter:blur(5px)}
 .brand{display:flex;align-items:center;gap:10px}
 .brand-mark{width:30px;height:30px;display:grid;place-items:center;background:var(--accent);color:var(--ink);font-size:21px;font-weight:900}
+.brand-logo{width:34px;height:34px;border-radius:7px;border:1px solid rgba(255,172,120,.55);object-fit:cover;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .brand-name{font-size:16px;font-weight:900;letter-spacing:3px}
 .brand-sub{font:9px "Courier New",monospace;letter-spacing:1.4px;color:var(--teal)}
 .top-actions{display:flex;align-items:center;gap:7px}
@@ -253,6 +254,7 @@ kbd{display:inline-block;min-width:68px;padding:2px 4px;border:1px solid var(--l
 @media(max-width:860px){
   #top{height:48px;padding:0 10px}
   .brand-mark{width:26px;height:26px;font-size:17px}
+  .brand-logo{width:28px;height:28px;border-radius:6px}
   .brand-name{font-size:14px;letter-spacing:2px}
   .brand-sub,#netBadge{display:none}
   .top-actions{gap:4px}

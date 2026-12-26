@@ -1,12 +1,15 @@
-// Network-first Service Worker for DUSTLINE PWA (fresh updates online, offline solo fallback).
-const CACHE = 'dustline-v2.2';
+// Network-first Service Worker for Boom Wars PWA (fresh updates online, offline solo fallback).
+const CACHE = 'boom-wars-v3.0';
 const CORE = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
-  './css/style.css?v=2.2',
-  './js/main.js?v=2.2',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './favicon-64.png',
+  './css/style.css?v=3.0',
+  './js/main.js?v=3.0',
   './js/config.js',
   './js/settings.js',
   './js/hardware.js',
