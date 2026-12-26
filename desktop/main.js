@@ -16,6 +16,9 @@ if (!app.requestSingleInstanceLock()) {
 let mainWindow = null;
 
 function createWindow() {
+  const iconBundled = path.join(__dirname, 'public', 'icon-512.png');
+  const iconDev = path.join(__dirname, '..', 'public', 'icon-512.png');
+  const iconPath = require('fs').existsSync(iconBundled) ? iconBundled : iconDev;
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 760,
@@ -23,7 +26,7 @@ function createWindow() {
     minHeight: 540,
     backgroundColor: '#131f1b',
     title: 'Boom Wars — Tactical Battle Royale',
-    icon: path.join(__dirname, '..', 'public', 'icon-512.png'),
+    icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -46,7 +49,10 @@ function createWindow() {
     callback(allowed.includes(permission));
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
+  const fs = require('fs');
+  const bundledIndex = path.join(__dirname, 'public', 'index.html');
+  const devIndex = path.join(__dirname, '..', 'public', 'index.html');
+  mainWindow.loadFile(fs.existsSync(bundledIndex) ? bundledIndex : devIndex);
 
   // Toggle native fullscreen with F11
   mainWindow.webContents.on('before-input-event', (event, input) => {
