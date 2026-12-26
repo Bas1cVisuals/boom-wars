@@ -21,6 +21,7 @@ export function effectiveMagSize(wDef, hasExtMag) {
 
 export function makeAvatar(T, world, parent, isPlayer, index, remoteTeam = false) {
   const root = new T.Group();
+  root.rotation.order = 'YXZ';
   parent.add(root);
   const cloth = isPlayer ? '#3c6252' : remoteTeam ? '#3f7c8a' : index % 3 === 0 ? '#7c6b4e' : index % 3 === 1 ? '#5f6853' : '#5e594d';
   const torso = world.box(cloth, 0, 1.22, 0, 0.75, 0.9, 0.43, root);
@@ -231,6 +232,7 @@ export function createEntity(T, world, parent, isPlayer, index, pos, rand, nameO
 
 export function makeChute(T, world, parent, e) {
   const canopy = new T.Group();
+  canopy.rotation.order = 'YXZ';
   parent.add(canopy);
   for (let i = -3; i <= 3; i++) {
     world.mesh(world.geos.sphere, i % 2 === 0 ? '#ffac78' : '#f1efe5', i * 0.78, 5.1 - Math.abs(i) * 0.17, 0, 0.62, 0.48, 1.65, canopy, false, false);
@@ -245,6 +247,7 @@ export function makeChute(T, world, parent, e) {
 
 export function makeVehicle(T, world, parent, x, z, angle, index) {
   const root = new T.Group();
+  root.rotation.order = 'YXZ';
   parent.add(root);
   const pickup = index % 2 === 1;
   const color = pickup ? '#b8ad88' : index % 3 === 0 ? '#556f5d' : '#73654e';
@@ -308,6 +311,7 @@ export function makeVehicle(T, world, parent, x, z, angle, index) {
 
 export function createLootItem(T, world, parent, id, pos, type, phase) {
   const root = new T.Group();
+  root.rotation.order = 'YXZ';
   parent.add(root);
   root.position.set(pos.x, pos.y + 0.58, pos.z);
   const colors = {

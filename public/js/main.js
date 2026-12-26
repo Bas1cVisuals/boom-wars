@@ -808,7 +808,7 @@ function playerShoot() {
   const blen = Math.hypot(bdx, bdy, bdz) || 1;
   const baseX = bdx / blen, baseY = bdy / blen, baseZ = bdz / blen;
 
-  const scoped = aiming || aimToggle;
+  const scoped = aiming || aimToggle || gamepad.aiming;
   const stanceMult = player.stance === 'prone' ? 0.45 : player.stance === 'crouch' ? 0.68 : 1;
   const compMult = player.hasComp ? 0.68 : 1;
   const spread = w.spread * (scoped ? (w.kind === 'sniper' ? 0.01 : player.hasScope ? 0.22 : 0.38) : 1) * stanceMult * compMult;
@@ -987,7 +987,7 @@ function updateCamera(immediate, dt) {
   }
 
   const aboard = player.airState === 'plane', airborne = player.airState !== 'ground';
-  const aimingNow = !airborne && weapons[weaponIndex].kind !== 'grenade' && weapons[weaponIndex].kind !== 'smoke' && (aiming || aimToggle);
+  const aimingNow = !airborne && weapons[weaponIndex].kind !== 'grenade' && weapons[weaponIndex].kind !== 'smoke' && (aiming || aimToggle || gamepad.aiming);
   const scoped = aimingNow && (weapons[weaponIndex].kind === 'sniper' || (player.hasScope && weapons[weaponIndex].kind === 'rifle'));
   const targetFov = aboard ? 78 : player.airState === 'fall' ? 90 : airborne ? 77 : scoped ? (weapons[weaponIndex].kind === 'sniper' ? 19 : 28) : aimingNow ? 48 : settings.fov + (player.speed > 6.8 ? 5 : 0);
   camera.fov = lerp(camera.fov, targetFov, immediate ? 1 : 1 - Math.exp(-dt * 12));
@@ -998,31 +998,46 @@ function updateCamera(immediate, dt) {
   const right = _v1.set(1, 0, 0).applyAxisAngle(up, yaw);
 
   // Safe peek/lean raycast from un-leaned torso center so camera never clips inside walls!
-  const desiredCamLean = airborne ? 0 : leanDir * 0.55;
+  const isFpp = !airborne && (fppMode || scoped);
+  const leanAmt = player.stance === 'prone' ? 0.35 : player.stance === 'crouch' ? 0.52 : 0.62;
+  const desiredCamLean = airborne ? 0 : leanDir * leanAmt;
   let safeLean = desiredCamLean;
   if (!aboard && !airborne && Math.abs(desiredCamLean) > 0.02) {
     const ld = Math.sign(desiredCamLean);
     const maxL = Math.max(0, physics.raycastWorld(player.pos.x, player.pos.y + camEyeCur, player.pos.z, right.x * ld, 0, right.z * ld, Math.abs(desiredCamLean) + 0.24, null, true, false) - 0.24);
     safeLean = ld * Math.min(Math.abs(desiredCamLean), maxL);
   }
-  camLeanCur = lerp(camLeanCur, safeLean, 1 - Math.exp(-dt * 14));
+  camLeanCur = immediate ? safeLean : lerp(camLeanCur, safeLean, 1 - Math.exp(-dt * 14));
 
-  camera.rotation.set(clamp(pitch + kickPitch, -1.3, 1.05), yaw, -camLeanCur * 0.16, 'YXZ');
+  camera.rotation.set(clamp(pitch + kickPitch, -1.3, 1.05), yaw, -camLeanCur * (isFpp ? 0.22 : 0.14), 'YXZ');
   const dir = _v0.set(0, 0, -1).applyEuler(camera.rotation);
 
   const px = (aboard ? aircraft.position.x : player.pos.x) + right.x * camLeanCur;
   const py = aboard ? aircraft.position.y : player.pos.y + camEyeCur;
   const pz = (aboard ? aircraft.position.z : player.pos.z) + right.z * camLeanCur;
 
-  const isFpp = !airborne && (fppMode || scoped);
-  const len = aboard ? 24 : airborne ? Math.max(11, cameraDistance) : isFpp ? 0.08 : aimingNow ? 2.9 : cameraDistance;
-  const side = aboard ? 2 : airborne ? 0.8 : isFpp ? 0 : 0.65;
-  const ox = -dir.x * len + right.x * side, oy = -dir.y * len, oz = -dir.z * len + right.z * side;
-  const fl = Math.hypot(ox, oy, oz) || 1;
-  const allowed = isFpp ? 0.08 : Math.max(0.25, physics.raycastWorld(px, py, pz, ox / fl, oy / fl, oz / fl, fl + 0.2, null, true, false) - 0.25);
-  cameraBoom = immediate ? allowed : lerp(cameraBoom, allowed, 1 - Math.exp(-dt * 10));
-  camera.position.set(px + (ox / fl) * cameraBoom + sx, Math.max(0.2, py + (oy / fl) * cameraBoom + sy), pz + (oz / fl) * cameraBoom);
-  player.model.root.visible = player.alive && !aboard && !isFpp && cameraBoom > 1.0;
+  if (isFpp) {
+    cameraBoom = 0.08;
+    const fppWall = physics.raycastWorld(px, py, pz, dir.x, dir.y, dir.z, 0.22, null, true, false);
+    const fppDist = Math.min(0.08, Math.max(0.0, fppWall - 0.14));
+    camera.position.set(px + dir.x * fppDist + sx, Math.max(0.2, py + dir.y * fppDist + sy), pz + dir.z * fppDist);
+    player.model.root.visible = false;
+  } else {
+    const len = aboard ? 24 : airborne ? Math.max(11, cameraDistance) : aimingNow ? 2.9 : cameraDistance;
+    const baseSide = aboard ? 2 : airborne ? 0.8 : leanDir < 0 ? -0.45 : leanDir > 0 ? 0.92 : 0.65;
+    let side = baseSide;
+    if (!aboard && !airborne && Math.abs(baseSide) > 0.02) {
+      const sd = Math.sign(baseSide);
+      const maxS = Math.max(0, physics.raycastWorld(px, py, pz, right.x * sd, 0, right.z * sd, Math.abs(baseSide) + 0.22, null, true, false) - 0.22);
+      side = sd * Math.min(Math.abs(baseSide), maxS);
+    }
+    const ox = -dir.x * len + right.x * side, oy = -dir.y * len, oz = -dir.z * len + right.z * side;
+    const fl = Math.hypot(ox, oy, oz) || 1;
+    const allowed = Math.max(0.25, physics.raycastWorld(px, py, pz, ox / fl, oy / fl, oz / fl, fl + 0.2, null, true, false) - 0.25);
+    cameraBoom = immediate ? allowed : lerp(cameraBoom, allowed, 1 - Math.exp(-dt * 12));
+    camera.position.set(px + (ox / fl) * cameraBoom + sx, Math.max(0.2, py + (oy / fl) * cameraBoom + sy), pz + (oz / fl) * cameraBoom);
+    player.model.root.visible = player.alive && !aboard && cameraBoom > 0.95;
+  }
   dom.scope.hidden = !scoped;
   if (scoped) {
     const rt = physics.raycastWorld(camera.position.x, camera.position.y, camera.position.z, dir.x, dir.y, dir.z, 360, null, true, false);
@@ -1328,7 +1343,7 @@ function simulation(dt) {
           if (sprint) spawnDust(new T.Vector3(player.pos.x, 0.16, player.pos.z), '#d1c3a5', 0.3, 0.45, 0.45);
         }
       }
-      player.model.root.rotation.y = firing || aiming || aimToggle ? yaw : mag > 0.08 ? player.model.root.rotation.y + wrapAngle(Math.atan2(-mx, -mz) - player.model.root.rotation.y) * (1 - Math.exp(-dt * 14)) : player.model.root.rotation.y;
+      player.model.root.rotation.y = isFiring || isAiming || leanDir !== 0 ? yaw : mag > 0.08 ? player.model.root.rotation.y + wrapAngle(Math.atan2(-mx, -mz) - player.model.root.rotation.y) * (1 - Math.exp(-dt * 14)) : player.model.root.rotation.y;
       animateEntity(player, dt);
     }
 
